@@ -37,6 +37,7 @@ const BENCH: NavLink[] = [
 /** What the unit is working to, as opposed to what it is doing today. */
 const PLAN: NavLink[] = [
   { href: '/plans', label: 'Plans', icon: 'calendar-outline' },
+  { href: '/deliveries', label: 'To the farms', icon: 'bus-outline' },
   { href: '/reports', label: 'Reports', icon: 'stats-chart-outline' },
   { href: '/protocol', label: 'Protocol', icon: 'document-text-outline' },
   { href: '/motherstock', label: 'Motherstock', icon: 'git-branch-outline' },
