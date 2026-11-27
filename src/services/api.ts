@@ -34,8 +34,10 @@ function methodOf(config: AxiosRequestConfig): string {
 }
 
 function urlOf(config: AxiosRequestConfig): string {
-  // Don't print the full base URL on every line — show the path only.
-  return config.url || '';
+  // The server is part of the line: a "Network Error" means the phone never
+  // reached it, and the first question is always which address it tried.
+  const base = (config.baseURL || '').replace(/\/+$/, '');
+  return `${base}${config.url || ''}`;
 }
 
 function logRequest(config: InternalAxiosRequestConfig): void {

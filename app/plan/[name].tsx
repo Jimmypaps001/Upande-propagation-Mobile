@@ -219,8 +219,7 @@ export default function Plan() {
             </>
           ) : schedule && !schedule.propagation_plan ? (
             <Text style={s.none}>
-              No propagation plan has been built for this one yet, so there is nothing dated for the
-              unit to work to.
+              No propagation plan yet.
             </Text>
           ) : null}
 
@@ -331,10 +330,12 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
     borderRadius: borderRadius.full,
-    backgroundColor: colors.surfaceAlt,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.primary,
   },
   lensOn: { backgroundColor: colors.primary },
-  lensText: { fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: colors.textSecondary },
+  lensText: { fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: colors.primary },
   lensTextOn: { color: colors.textOnPrimary },
   pastToggle: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.md },
   pastText: { fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: colors.textSecondary },

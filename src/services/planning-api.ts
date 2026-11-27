@@ -5,9 +5,10 @@
  * is the half that says what was supposed to happen -- the production plan, the
  * protocol in force, the motherstock behind it, and the orders still to arrive.
  *
- * Every call lands on upande_summer_flowers.mobile.api, which is the one
- * surface the server offers the phone. What answers behind it -- planning_api,
- * crop_protocol, plant_receipt, tc_supply -- is the server's business.
+ * Every call lands on upande_propagation.mobile.api, which is the one surface
+ * the server offers the phone. What answers behind it -- the propagation plan
+ * here, the production plan and crop protocol in production -- is the server's
+ * business.
  */
 import { api } from './api';
 import { endpoint } from './api-module';

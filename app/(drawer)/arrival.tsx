@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useNavigation, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { useGoBack } from '@/src/hooks/useGoBack';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/src/components/Screen';
 import { Button } from '@/src/components/Button';
@@ -37,7 +38,7 @@ const FILTERS: { label: string; status?: ConsignmentStatus }[] = [
 
 export default function Arrivals() {
   const router = useRouter();
-  const drawer = useNavigation<{ openDrawer: () => void }>('/(drawer)');
+  const goBack = useGoBack();
 
   const [rows, setRows] = useState<ConsignmentRow[] | null>(null);
   const [status, setStatus] = useState<ConsignmentStatus | undefined>(undefined);
@@ -78,8 +79,8 @@ export default function Arrivals() {
   return (
     <Screen
       title="Arrivals"
-      leftIcon="menu"
-      onPressLeft={() => drawer.openDrawer()}
+      leftIcon="arrow-back"
+      onPressLeft={goBack}
       loading={rows === null && !error}
       error={error}
       onRetry={() => load()}
@@ -229,10 +230,12 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
     borderRadius: borderRadius.full,
-    backgroundColor: colors.surfaceAlt,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.primary,
   },
   chipOn: { backgroundColor: colors.primary },
-  chipText: { fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: colors.textSecondary },
+  chipText: { fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: colors.primary },
   chipTextOn: { color: colors.textOnPrimary },
   none: { fontFamily: fontFamily.regular, fontSize: fontSize.sm, color: colors.textSecondary },
   card: {

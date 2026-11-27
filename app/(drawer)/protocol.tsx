@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useLocalSearchParams, useNavigation } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { useGoBack } from '@/src/hooks/useGoBack';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/src/components/Screen';
 import { Card } from '@/src/components/Card';
 import { Pill } from '@/src/components/Pill';
 import { Button } from '@/src/components/Button';
 import { LabeledInput } from '@/src/components/LabeledInput';
+import { DateField } from '@/src/components/DateField';
+import { ChipChoice } from '@/src/components/PickerField';
 import { useToast } from '@/src/components/Toast';
 import { successHaptic } from '@/src/services/feedback';
 import {
@@ -84,7 +87,7 @@ const HEADLINE: { key: string; label: string; suffix?: string }[] = [
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 export default function Protocol() {
-  const drawer = useNavigation<{ openDrawer: () => void }>('/(drawer)');
+  const goBack = useGoBack();
   const toast = useToast();
   const { plan } = useLocalSearchParams<{ plan?: string }>();
 
@@ -203,8 +206,8 @@ export default function Protocol() {
   return (
     <Screen
       title="Protocol"
-      leftIcon="menu"
-      onPressLeft={() => drawer.openDrawer()}
+      leftIcon="arrow-back"
+      onPressLeft={goBack}
       loading={detail === null && !error}
       error={error}
       onRetry={load}
@@ -302,7 +305,6 @@ export default function Protocol() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={s.groupTitle}>{g.title}</Text>
-                    <Text style={s.groupBlurb}>{g.blurb}</Text>
                   </View>
                   <Ionicons
                     name={isOpen ? 'chevron-up' : 'chevron-down'}
@@ -314,7 +316,22 @@ export default function Protocol() {
                 {isOpen ? (
                   <View style={s.groupBody}>
                     {g.fields.map((f) =>
-                      editing ? (
+                      editing && fieldKind(f, detail.fields[f]) === 'date' ? (
+                        <DateField
+                          key={f}
+                          label={humanise(f)}
+                          value={edits[f] ?? (detail.fields[f] ? String(detail.fields[f]) : null)}
+                          onChange={(iso) => setEdits((e) => ({ ...e, [f]: iso }))}
+                        />
+                      ) : editing && fieldKind(f, detail.fields[f]) === 'check' ? (
+                        <ChipChoice
+                          key={f}
+                          label={humanise(f)}
+                          value={String(edits[f] ?? detail.fields[f] ?? 0) === '1' ? 'Yes' : 'No'}
+                          options={['Yes', 'No']}
+                          onChange={(v) => setEdits((e) => ({ ...e, [f]: v === 'Yes' ? '1' : '0' }))}
+                        />
+                      ) : editing ? (
                         <LabeledInput
                           key={f}
                           label={humanise(f)}
@@ -402,10 +419,6 @@ export default function Protocol() {
             disabled={busy || !detail.crop_protocol}
             style={{ marginTop: spacing.md }}
           />
-          <Text style={s.foot}>
-            An Agriculture Manager approves it in the desk. Approving is what writes a new
-            version, and plans already built keep the version they were built on.
-          </Text>
         </>
       ) : null}
     </Screen>
@@ -504,3 +517,13 @@ const s = StyleSheet.create({
   warn: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: colors.warning, marginBottom: spacing.md, lineHeight: 17 },
   foot: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: colors.textMuted, marginTop: spacing.sm, lineHeight: 17 },
 });
+
+/** The input a protocol field gets, the way the desk decides it: a Date gets the
+ *  calendar, a Check gets Yes/No, a number the number pad, anything else text. */
+function fieldKind(name: string, value: unknown): 'date' | 'check' | 'number' | 'text' {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) return 'date';
+  if (/(_date|_on|^date|effective_from)$/.test(name)) return 'date';
+  if (/^(is|has|use|allow|enable)_/.test(name) && (value === 0 || value === 1 || value == null)) return 'check';
+  if (typeof value === 'number') return 'number';
+  return 'text';
+}

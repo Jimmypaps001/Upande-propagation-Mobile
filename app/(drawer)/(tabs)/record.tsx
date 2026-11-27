@@ -1,9 +1,12 @@
 import type { ComponentProps } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useNavigation, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { useGoBack } from '@/src/hooks/useGoBack';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/src/components/Screen';
-import { EVENTS, type EventKey } from '@/src/services/propagation-api';
+import { PickerField } from '@/src/components/PickerField';
+import { EVENTS, listPlans, type EventKey, type PlanSummary } from '@/src/services/propagation-api';
 import { useUnitStore } from '@/src/stores/unitStore';
 import { borderRadius, colors, fontFamily, fontSize, spacing } from '@/src/theme';
 
@@ -22,32 +25,41 @@ function iconFor(key: EventKey): IconName {
  */
 export default function Record() {
   const router = useRouter();
-  const drawer = useNavigation<{ openDrawer: () => void }>('/(drawer)');
-  const unit = useUnitStore((s) => s.unit);
+  const goBack = useGoBack();
   const plan = useUnitStore((s) => s.plan);
+  const setPlan = useUnitStore((s) => s.setPlan);
+  const [plans, setPlans] = useState<PlanSummary[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // The plan each entry is recorded against: the last one used, else the newest.
+  useEffect(() => {
+    listPlans()
+      .then((rows) => {
+        setError(null);
+        setPlans(rows);
+        const keep = plan && rows.some((r) => r.name === plan) ? plan : rows[0]?.name ?? null;
+        if (keep !== plan) setPlan(keep);
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : 'Could not load the plans.'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
-    <Screen title="Record" leftIcon="menu" onPressLeft={() => drawer.openDrawer()}>
-      <Text style={s.intro}>
-        What happened in {unit ?? 'this unit'}. Each entry is written against the propagation plan
-        the home screen is showing.
-      </Text>
-
-      {plan ? (
-        <View style={s.context}>
-          <Ionicons name="document-text-outline" size={14} color={colors.textSecondary} />
-          <Text style={s.contextText} numberOfLines={1}>
-            {plan}
-          </Text>
-        </View>
-      ) : (
-        <View style={s.context}>
-          <Ionicons name="alert-circle-outline" size={14} color={colors.error} />
-          <Text style={[s.contextText, { color: colors.error }]}>
-            No plan chosen yet — open Home first.
-          </Text>
-        </View>
-      )}
+    <Screen title="Record" leftIcon="arrow-back" onPressLeft={goBack} loading={plans === null && !error}>
+      {error ? <Text style={s.error}>{error}</Text> : null}
+      {plans && plans.length === 0 ? (
+        <Text style={s.none}>No propagation plans yet.</Text>
+      ) : plans ? (
+        <PickerField
+          label="Propagation plan"
+          value={plan}
+          placeholder="Select plan"
+          load={async () =>
+            plans.map((p) => ({ value: p.name, label: p.name, hint: [p.variety, p.farm, p.season].filter(Boolean).join(' · ') }))
+          }
+          onChange={(v) => setPlan(v)}
+        />
+      ) : null}
 
       <View style={s.list}>
         {EVENTS.map((e) => (
@@ -63,7 +75,6 @@ export default function Record() {
             </View>
             <View style={s.rowBody}>
               <Text style={[s.rowTitle, !plan ? { color: colors.textMuted } : null]}>{e.title}</Text>
-              <Text style={s.rowBlurb}>{e.blurb}</Text>
               <Text style={s.rowCounts}>
                 Counted in {e.counts === 'units' ? 'units' : 'plants'}
               </Text>
@@ -77,6 +88,8 @@ export default function Record() {
 }
 
 const s = StyleSheet.create({
+  error: { fontFamily: fontFamily.medium, fontSize: fontSize.sm, color: colors.error, marginBottom: spacing.md },
+  none: { fontFamily: fontFamily.medium, fontSize: fontSize.sm, color: colors.text, marginBottom: spacing.md },
   intro: {
     fontFamily: fontFamily.regular,
     fontSize: fontSize.sm,

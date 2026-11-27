@@ -458,7 +458,7 @@ export default function Batch() {
                     </View>
                   ) : (
                     <Text style={s.empty}>
-                      No diseases are set up on this server yet, so there is nothing to pick.
+                      No diseases set up.
                     </Text>
                   )}
 
@@ -482,7 +482,6 @@ export default function Batch() {
                     onChangeText={setAffected}
                     keyboardType="numeric"
                     placeholder="0"
-                    helperText="Showing symptoms. Record deaths as a mortality count instead."
                   />
                   <LabeledInput
                     label="Treatment applied"
@@ -594,10 +593,6 @@ export default function Batch() {
 
       {/* -------------------------------------------------------- the sheets */}
       <Sheet open={sheet === 'move'} title="Move it on" onClose={() => setSheet(null)}>
-        <Text style={s.sheetNote}>
-          Forward only, and never past where the work has got to. Use the unit when the move is onto
-          another trough.
-        </Text>
         <View style={s.chips}>
           {[...STAGES, 'Completed'].map((st) => (
             <TouchableOpacity
@@ -626,10 +621,6 @@ export default function Batch() {
       </Sheet>
 
       <Sheet open={sheet === 'dispatch'} title="Send to the farm" onClose={() => setSheet(null)}>
-        <Text style={s.sheetNote}>
-          A dispatch to one of our own farms moves the stock with it, out of the unit and into the
-          greenhouse. Without a greenhouse it stays a paper record.
-        </Text>
         <LabeledInput
           label="How many"
           value={sendQty}
@@ -774,11 +765,13 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
     borderRadius: borderRadius.full,
-    backgroundColor: colors.surfaceAlt,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.primary,
   },
   chipOn: { backgroundColor: colors.primary },
-  chipOff: { backgroundColor: colors.background, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  chipText: { fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: colors.textSecondary },
+  chipOff: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primary },
+  chipText: { fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: colors.primary },
   chipTextOn: { color: colors.textOnPrimary },
   chipTextOff: { color: colors.textMuted },
   blocked: {
@@ -821,7 +814,8 @@ const s = StyleSheet.create({
     backgroundColor: colors.surface,
     borderTopLeftRadius: borderRadius.xl,
     borderTopRightRadius: borderRadius.xl,
-    maxHeight: '85%',
+    minHeight: '50%',
+    maxHeight: '90%',
   },
   sheetHead: {
     flexDirection: 'row',

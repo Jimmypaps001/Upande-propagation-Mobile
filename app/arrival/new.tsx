@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/src/components/Screen';
 import { Button } from '@/src/components/Button';
 import { LabeledInput } from '@/src/components/LabeledInput';
+import { DateField, toISODate } from '@/src/components/DateField';
 import { ChipChoice, PickerField, type PickerOption } from '@/src/components/PickerField';
 import { PhotoCapture } from '@/src/components/PhotoCapture';
 import { useToast } from '@/src/components/Toast';
@@ -42,6 +43,7 @@ export default function NewArrival() {
   const [variety, setVariety] = useState<string | null>(null);
   const [form, setForm] = useState<ArrivalForm>('Tissue Culture');
   const [qty, setQty] = useState('');
+  const [arrivalDate, setArrivalDate] = useState(toISODate(new Date()));
   const [warehouse, setWarehouse] = useState<string | null>(null);
   const [deliveryNote, setDeliveryNote] = useState('');
   const [rate, setRate] = useState('');
@@ -136,6 +138,7 @@ export default function NewArrival() {
         supplier: supplier!,
         variety: variety!,
         qty: count,
+        arrivalDate,
         form,
         warehouse: warehouse ?? undefined,
         deliveryNote: deliveryNote.trim() || undefined,
@@ -201,7 +204,6 @@ export default function NewArrival() {
         placeholder="What was in it"
         load={loadVarieties}
         onChange={setVariety}
-        helperText="One variety per consignment. Two varieties on one lorry are two arrivals."
       />
 
       {outstanding > 0 ? (
@@ -221,6 +223,13 @@ export default function NewArrival() {
         onChange={(v) => setForm(v as ArrivalForm)}
       />
 
+      <DateField
+        label="Arrival date"
+        value={arrivalDate}
+        onChange={setArrivalDate}
+        maxDate={toISODate(new Date())}
+      />
+
       <LabeledInput
         label="Quantity received"
         value={qty}
@@ -228,11 +237,6 @@ export default function NewArrival() {
         keyboardType="number-pad"
         placeholder="0"
         iconLeft="cube-outline"
-        helperText={
-          form === 'Tissue Culture'
-            ? 'Plantlets, not flasks — the count that goes onto the bench.'
-            : undefined
-        }
       />
 
       <PickerField
@@ -241,7 +245,6 @@ export default function NewArrival() {
         placeholder="The unit it goes to"
         load={loadWarehouses}
         onChange={setWarehouse}
-        helperText="Left blank, the default from Propagation Settings is used."
       />
 
       <LabeledInput
@@ -251,7 +254,6 @@ export default function NewArrival() {
         placeholder="The waybill number"
         iconLeft="receipt-outline"
         autoCapitalize="characters"
-        helperText="Some sites will not put a receipt through without it."
       />
 
       <PhotoCapture

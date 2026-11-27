@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useNavigation, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { useGoBack } from '@/src/hooks/useGoBack';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/src/components/Screen';
 import { Card } from '@/src/components/Card';
 import { Pill } from '@/src/components/Pill';
+import { PickerField } from '@/src/components/PickerField';
+import { useUnitStore } from '@/src/stores/unitStore';
 import {
   propagationUnits,
   unitOverview,
@@ -23,9 +26,10 @@ import { accentFor, borderRadius, colors, fontFamily, fontSize, spacing } from '
  */
 export default function Unit() {
   const router = useRouter();
-  const drawer = useNavigation<{ openDrawer: () => void }>('/(drawer)');
+  const goBack = useGoBack();
 
   const [units, setUnits] = useState<PropUnit[] | null>(null);
+  const station = useUnitStore((s) => s.unit);
   const [picked, setPicked] = useState<string | null>(null);
   const [data, setData] = useState<UnitOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +40,8 @@ export default function Unit() {
       (async () => {
         try {
           const list = units ?? (await propagationUnits());
-          const use = unit ?? picked ?? list[0]?.name ?? null;
+          const use =
+            unit ?? picked ?? (station && list.some((u) => u.name === station) ? station : list[0]?.name) ?? null;
           setError(null);
           setUnits(list);
           setPicked(use);
@@ -45,7 +50,7 @@ export default function Unit() {
           setError(e instanceof Error ? e.message : 'Could not load the unit.');
         }
       })(),
-    [units, picked],
+    [units, picked, station],
   );
 
   useEffect(() => {
@@ -64,8 +69,8 @@ export default function Unit() {
   return (
     <Screen
       title="Unit"
-      leftIcon="menu"
-      onPressLeft={() => drawer.openDrawer()}
+      leftIcon="arrow-back"
+      onPressLeft={goBack}
       rightIcon="qr-code-outline"
       onPressRight={() => router.push('/scan')}
       loading={data === null && !error}
@@ -75,26 +80,20 @@ export default function Unit() {
       onRefresh={refresh}
     >
       {(units ?? []).length > 1 ? (
-        <View style={s.picker}>
-          {(units ?? []).map((u) => (
-            <TouchableOpacity
-              key={u.name}
-              style={[s.chip, u.name === picked ? s.chipOn : null]}
-              onPress={() => load(u.name)}
-              activeOpacity={0.7}
-            >
-              <Text style={[s.chipText, u.name === picked ? s.chipTextOn : null]} numberOfLines={1}>
-                {u.name}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        <PickerField
+          label="Unit"
+          value={picked}
+          placeholder="Select unit"
+          load={async () =>
+            (units ?? []).map((u) => ({ value: u.name, label: u.name, hint: u.company }))
+          }
+          onChange={(v) => load(v)}
+        />
       ) : null}
 
       {units && units.length === 0 ? (
         <Text style={s.none}>
-          No warehouse is marked a propagation unit yet. Tick &ldquo;Propagation unit&rdquo; on the
-          warehouse and set its capacity.
+          No propagation units.
         </Text>
       ) : null}
 
@@ -109,7 +108,7 @@ export default function Unit() {
 
           {space.utilisation_pct === null ? (
             <Text style={s.unknown}>
-              No capacity set for this unit, so there is nothing to measure against.
+              No capacity set.
             </Text>
           ) : (
             <>
@@ -211,10 +210,6 @@ export default function Unit() {
 
       {data?.incoming.length ? (
         <Card title={`Still owed (${data.incoming.length})`}>
-          <Text style={s.note}>
-            A seedling request names a farm, not a unit, so this is what the nursery owes as a
-            whole.
-          </Text>
           {data.incoming.slice(0, 10).map((r) => (
             <View key={r.name} style={s.row}>
               <View style={{ flex: 1 }}>
@@ -283,10 +278,12 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: borderRadius.full,
-    backgroundColor: colors.surfaceAlt,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.primary,
   },
   chipOn: { backgroundColor: colors.primary },
-  chipText: { fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: colors.textSecondary, maxWidth: 190 },
+  chipText: { fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: colors.primary, maxWidth: 190 },
   chipTextOn: { color: colors.textOnPrimary },
   none: { fontFamily: fontFamily.regular, fontSize: fontSize.sm, color: colors.textSecondary, lineHeight: 19 },
   bigRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },

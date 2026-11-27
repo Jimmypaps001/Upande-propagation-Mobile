@@ -10,6 +10,9 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { borderRadius, colors, fontFamily, fontSize, spacing } from '@/src/theme';
 
+/** Fill of a filled button that cannot be pressed yet. */
+const BUTTON_OFF = '#E5E7EB';
+
 export type ButtonVariant = 'primary' | 'outline' | 'ghost';
 
 interface ButtonProps {
@@ -37,21 +40,24 @@ export function Button({
   const isOutline = variant === 'outline';
   const isGhost = variant === 'ghost';
   const actionColor = color ?? colors.primary;
-  const bg = isOutline || isGhost ? 'transparent' : actionColor;
-  const fg = isOutline || isGhost ? actionColor : colors.textOnPrimary;
-  const border = isGhost ? 'transparent' : isOutline ? actionColor : 'transparent';
+  // Filled is black with white text, outline is white with a grey edge. A button
+  // that cannot be pressed yet (a required field is empty) is greyed out, so it
+  // never looks ready and then silently does nothing.
+  const off = !!disabled && !loading;
+  const bg = off ? (isOutline || isGhost ? colors.surface : BUTTON_OFF) : isOutline || isGhost ? colors.surface : actionColor;
+  const fg = off ? colors.placeholder : isOutline || isGhost ? actionColor : colors.textOnPrimary;
+  const border = isGhost ? 'transparent' : isOutline ? (off ? colors.fieldBorder : color ? actionColor : colors.fieldBorder) : 'transparent';
 
   return (
     <TouchableOpacity
       onPress={onPress}
       disabled={disabled || loading}
-      activeOpacity={0.8}
+      activeOpacity={0.85}
       style={[
         s.btn,
         {
           backgroundColor: bg,
           borderColor: border,
-          opacity: disabled || loading ? 0.5 : 1,
         },
         style,
       ]}

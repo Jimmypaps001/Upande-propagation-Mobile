@@ -40,11 +40,11 @@ export const LabeledInput = React.forwardRef<TextInputInstance, LabeledInputProp
           ref={ref}
           {...rest}
           style={s.input}
-          placeholderTextColor={colors.textMuted}
+          placeholderTextColor={colors.placeholder}
         />
         {trailingIcon ? (
           <TouchableOpacity onPress={onPressTrailing} hitSlop={8} style={{ paddingRight: spacing.md }}>
-            <Ionicons name={trailingIcon} size={18} color={colors.textMuted} />
+            <Ionicons name={trailingIcon} size={20} color={colors.text} />
           </TouchableOpacity>
         ) : null}
       </View>
@@ -57,7 +57,7 @@ export const LabeledInput = React.forwardRef<TextInputInstance, LabeledInputProp
 
 const s = StyleSheet.create({
   label: {
-    fontFamily: fontFamily.semiBold,
+    fontFamily: fontFamily.bold,
     fontSize: fontSize.sm,
     color: colors.text,
     marginBottom: spacing.sm,
@@ -65,20 +65,24 @@ const s = StyleSheet.create({
   wrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.background,
-    borderRadius: borderRadius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
+    // Plainly a box to type into: white, a solid black edge, a thumb-sized height.
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
+    borderWidth: 1.5,
+    borderColor: colors.fieldBorder,
+    minHeight: 52,
   },
   wrapInvalid: {
     borderColor: colors.error,
+    borderWidth: 2,
   },
   input: {
     flex: 1,
-    fontFamily: fontFamily.regular,
+    fontFamily: fontFamily.medium,
     fontSize: fontSize.md,
     color: colors.text,
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
   },
   helper: {
     marginTop: spacing.xs,

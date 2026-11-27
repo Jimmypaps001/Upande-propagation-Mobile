@@ -353,7 +353,6 @@ export default function ArrivalDetail() {
                     placeholder="A different warehouse"
                     load={loadWarehouses}
                     onChange={setRejectWh}
-                    helperText="It cannot be the accepted warehouse. ERPNext will not hold the two together."
                   />
                   <LabeledInput
                     label="Why"
@@ -386,8 +385,7 @@ export default function ArrivalDetail() {
               />
               {data?.paperwork_needed && !waybill ? (
                 <Text style={s.warn}>
-                  This site will not put a goods receipt through without the paperwork attached, so
-                  the stock would be held.
+                  Attach the waybill.
                 </Text>
               ) : null}
 
@@ -419,7 +417,7 @@ export default function ArrivalDetail() {
                 </>
               ) : (
                 <Text style={s.none}>
-                  No inspection template is set for this variety, so there is nothing to score.
+                  No inspection template.
                 </Text>
               )}
 
@@ -507,10 +505,6 @@ export default function ArrivalDetail() {
                     loading={busy}
                     iconLeft="layers-outline"
                   />
-                  <Text style={s.benchNote}>
-                    The batch takes its number from this delivery, and starts at the stage the form
-                    implies — tissue culture at sticking, roots at rooting, plants at nursery.
-                  </Text>
                 </View>
               ) : null}
             </>
@@ -681,9 +675,11 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
     borderRadius: borderRadius.full,
-    backgroundColor: colors.surfaceAlt,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.primary,
   },
-  quickText: { fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: colors.textSecondary },
+  quickText: { fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: colors.primary },
   warn: {
     fontFamily: fontFamily.medium,
     fontSize: fontSize.xs,

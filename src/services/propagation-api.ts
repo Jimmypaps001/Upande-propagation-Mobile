@@ -2,7 +2,7 @@
  * What the propagation unit asks the server, and what it tells it.
  *
  * The plan says what should happen; this app is how the unit says what did.
- * Every call here lands on upande_summer_flowers, which already holds the
+ * Every call here lands on upande_propagation, which holds the
  * propagation plan, its consignments and its lift profile -- so the phone adds
  * no arithmetic of its own. It reads what is due and posts what happened.
  */
@@ -140,11 +140,11 @@ export async function recordActual(input: RecordInput): Promise<{ name: string; 
   return res.message;
 }
 
-/** Propagation units, for the one-time setup screen. */
+/** Propagation units (the Warehouses flagged as one), for the one-time setup screen. */
 export async function listUnits(): Promise<string[]> {
-  const res = await api<{ message?: string[] }>({
+  const res = await api<{ message?: { name: string }[] }>({
     method: 'GET',
     url: endpoint('propagation_units').path,
   });
-  return res.message ?? [];
+  return (res.message ?? []).map((u) => u.name);
 }

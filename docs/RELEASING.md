@@ -9,7 +9,8 @@ pipeline reads it.
 ## Day-to-day flow
 
 ```
-branch ──▶ PR to mobile ──▶ PR Checks ──▶ merge ──▶ Release ──▶ signed APK
+branch ──▶ PR to mobile ──▶ PR Checks ──▶ merge ──▶ Release ─┬─▶ x.y.z: JS update on GitHub Pages (OTA)
+                                                              └─▶ x.y.0: signed APK on GitHub Release
 ```
 
 ### On a pull request: `.github/workflows/pr.yml`
@@ -18,7 +19,7 @@ Three jobs run against every PR targeting `mobile`:
 
 - **Lint, typecheck & dependency check**: `expo lint`, `tsc --noEmit`,
   `tests/version.test.mjs` (the versioning rules), `expo install --check`
-  (catches dependency versions that drift off the SDK 57 line), and
+  (catches dependency versions that drift off the SDK 58 line), and
   `expo-doctor` (advisory only).
 - **Version preview**: writes the version, `versionCode`, `runtimeVersion` and
   version the merge will produce to the run summary.
@@ -33,26 +34,53 @@ Three jobs run against every PR targeting `mobile`:
    `app.json`, and `version` into `package.json`.
 2. Stamps `extra.githubRepo` with the repository the build ran in
    (`scripts/stamp-build.mjs`; a no-op for the canonical repo).
-3. Then one of two things:
-   Every release is an APK. Post Harvest ships a patch release as a JS bundle
-   over the air and builds only on a runtime change; this app carries no
-   expo-updates, so there is no channel to publish to.
+3. Builds the JS update (`npm run ota:build`) and pushes it to the `gh-pages`
+   branch under `ota/android/<runtime>/`. Then, by the runtime (`major.minor`):
+   - **x.y.z patch (OTA)**: same runtime, so that is the whole release. Every
+     installed APK of that runtime picks the bundle up on its next opening.
    - **x.y.0 (APK)**: `expo prebuild --platform android --clean`, then
      `./gradlew assembleRelease` signed with the upload keystore, verified with
-     `apksigner`, renamed to `propagation_v<version>.apk`.
+     `apksigner`, renamed to `propagation_v<version>.apk`. Its size and MD5 go to
+     `ota/apk.json` on Pages, which the app reads to find, download and verify it.
 4. Commits `chore(release): x.y.z [skip ci]`, tags `vx.y.z`, pushes both.
 5. Publishes a GitHub Release for the tag. An APK release attaches the APK and is
-   marked **latest**, so
-   "latest" always points at the newest APK.
+   marked **latest**; an OTA release carries no APK and is not, so "latest"
+   always points at the newest APK.
+
+A new Expo SDK can never go out over the air: when `expo` in `package.json` is
+on a different SDK than `extra.runtimeSdk`, a patch bump is promoted to a minor
+one (new runtime, new APK). Run the **Release** workflow by hand with `minor`
+whenever a change touches native code (a new native package, a config plugin,
+permissions, or anything in `app.json` that prebuild bakes in).
+
+## OTA updates
+
+No Expo account involved. `updates.url` in `app.json` is the runtime's manifest
+on GitHub Pages (`https://jimmypaps001.github.io/upande-propagation/ota/android/<runtime>/manifest.json`);
+`scripts/version.mjs --apply` moves it with the runtime. Stock expo-updates
+refuses a manifest without an `expo-protocol-version` response header, which
+Pages cannot send; `patches/expo-updates+58.0.23.patch` (applied by
+`patch-package` on `npm install`) reads a body with a `launchAsset` as a modern
+manifest instead. Bump the patch file's name when expo-updates is upgraded.
+
+GitHub Pages has to be on for the repo, serving the `gh-pages` branch
+(Settings → Pages), once the first release has created that branch.
+
+In the app, `src/updates/UpdateProvider.tsx` applies a downloaded bundle by an
+immediate restart only in the first 20 seconds after opening; later than that
+it waits for the next opening. It also checks `ota/apk.json` (GitHub's releases
+API as a fallback) once a day, downloads a newer APK in the background, and
+offers it under Settings → App only once the file's size and MD5 match.
 
 Changes that touch only `**/*.md` or `docs/**` do not trigger a release.
 
-### The first release
+### The first OTA-capable release
 
-With no `v*` tag in the repo yet, the first release run does **not** step the
-version: it releases whatever `app.json` says (currently `1.0.0`) as an APK,
-because nothing is installed yet. Every run after
-that follows the normal rule.
+APKs up to 0.1.2 carry no expo-updates and were built on SDK 57, so they can
+never take a JS update. `extra.runtimeSdk` is 57 and `expo` is on 58, so the
+next merge is promoted to `0.2.0`, an APK. Phones have to install that one by
+hand; from then on patches arrive over the air and later APKs are offered in
+the app.
 
 ## Versioning
 

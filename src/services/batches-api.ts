@@ -1,7 +1,7 @@
 /**
  * Batches: what is standing in the unit, and what happened to it.
  *
- * This half of the app talks to upande_propagation, not upande_summer_flowers.
+ * Like every call in this app, it talks to upande_propagation.mobile.api.
  * They are two propagation chains on one site -- roses raised from cuttings in
  * a CSU, and summer flowers raised from tissue culture and roots -- and a batch
  * belongs to the first. Keeping them in separate services keeps the two sets of

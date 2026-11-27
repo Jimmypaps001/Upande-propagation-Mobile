@@ -1,21 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useNavigation, useRouter } from 'expo-router';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useGoBack } from '@/src/hooks/useGoBack';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/src/components/Screen';
 import { Card } from '@/src/components/Card';
 import { PickerField } from '@/src/components/PickerField';
+import { DateRangeField } from '@/src/components/DateRangeField';
 import { lightHaptic } from '@/src/services/feedback';
 import { reports, varieties, type Reports } from '@/src/services/operations-api';
 import { userMessage } from '@/src/services/user-message';
 import { accentFor, borderRadius, colors, fontFamily, fontSize, spacing } from '@/src/theme';
 
-const WINDOWS = [
-  { label: '4 weeks', days: 28 },
-  { label: '3 months', days: 90 },
-  { label: '6 months', days: 182 },
-  { label: 'A year', days: 365 },
-];
 
 /**
  * The three questions a unit manager is asked every week.
@@ -32,27 +28,28 @@ const WINDOWS = [
  */
 export default function ReportsScreen() {
   const router = useRouter();
-  const drawer = useNavigation<{ openDrawer: () => void }>('/(drawer)');
+  const goBack = useGoBack();
 
   const [data, setData] = useState<Reports | null>(null);
-  const [days, setDays] = useState(90);
+  const [from, setFrom] = useState(daysAgo(89));
+  const [to, setTo] = useState(daysAgo(0));
   const [variety, setVariety] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(
-    (nextDays?: number, nextVariety?: string | null) =>
+    (range?: [string, string], nextVariety?: string | null) =>
       (async () => {
         try {
-          const d = nextDays ?? days;
+          const [f, t] = range ?? [from, to];
           const v = nextVariety === undefined ? variety : nextVariety;
           setError(null);
-          setData(await reports({ from: daysAgo(d), variety: v ?? undefined }));
+          setData(await reports({ from: f, to: t, variety: v ?? undefined }));
         } catch (e) {
           setError(userMessage(e, 'Could not build the report.'));
         }
       })(),
-    [days, variety],
+    [from, to, variety],
   );
 
   useEffect(() => {
@@ -73,30 +70,25 @@ export default function ReportsScreen() {
   return (
     <Screen
       title="Reports"
-      leftIcon="menu"
-      onPressLeft={() => drawer.openDrawer()}
+      leftIcon="arrow-back"
+      onPressLeft={goBack}
       loading={data === null && !error}
       error={error}
       onRetry={() => load()}
       refreshing={refreshing}
       onRefresh={refresh}
     >
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
-        {WINDOWS.map((w) => (
-          <TouchableOpacity
-            key={w.label}
-            style={[s.chip, days === w.days ? s.chipOn : null]}
-            activeOpacity={0.7}
-            onPress={() => {
-              lightHaptic();
-              setDays(w.days);
-              load(w.days);
-            }}
-          >
-            <Text style={[s.chipText, days === w.days ? s.chipTextOn : null]}>{w.label}</Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
+      <DateRangeField
+        label="Date"
+        from={from}
+        to={to}
+        onChange={(f, t) => {
+          lightHaptic();
+          setFrom(f);
+          setTo(t);
+          load([f, t]);
+        }}
+      />
 
       <PickerField
         label="Variety"
@@ -151,9 +143,6 @@ export default function ReportsScreen() {
               </Text>
             </View>
           ))}
-          {a.by_supplier.length ? (
-            <Text style={s.note}>Plants received, and the share of each that was turned away.</Text>
-          ) : null}
         </Card>
       ) : null}
 
@@ -165,8 +154,7 @@ export default function ReportsScreen() {
             <Big value={num(st.ready_to_dispatch)} label="ready to leave" />
           </View>
           <Text style={s.note}>
-            Across {st.batches} batch{st.batches === 1 ? '' : 'es'}. Counted from the logs, so a
-            batch nobody has logged against counts as nothing.
+            Across {st.batches} batch{st.batches === 1 ? '' : 'es'}.
           </Text>
 
           {st.by_stage.map((r) => {
@@ -239,7 +227,7 @@ export default function ReportsScreen() {
             </View>
           ))}
           {d.rows.length === 0 ? (
-            <Text style={s.note}>Nothing has left the unit over this window.</Text>
+            <Text style={s.note}>Nothing sent out.</Text>
           ) : null}
         </Card>
       ) : null}
@@ -250,10 +238,6 @@ export default function ReportsScreen() {
             <Big value={num(data.losses.plants)} label="plants lost" tone={colors.error} />
             <Big value={String(data.losses.logs)} label="logs written" />
           </View>
-          <Text style={s.note}>
-            Counted off the daily logs over the window, not off the batch totals, so an old batch
-            does not keep reporting a loss that happened last season.
-          </Text>
         </Card>
       ) : null}
     </Screen>
@@ -311,10 +295,12 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
     borderRadius: borderRadius.full,
-    backgroundColor: colors.surfaceAlt,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.primary,
   },
   chipOn: { backgroundColor: colors.primary },
-  chipText: { fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: colors.textSecondary },
+  chipText: { fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: colors.primary },
   chipTextOn: { color: colors.textOnPrimary },
   window: {
     fontFamily: fontFamily.regular,

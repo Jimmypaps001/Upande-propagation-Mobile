@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useLocalSearchParams, useNavigation } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { useGoBack } from '@/src/hooks/useGoBack';
 import { Screen } from '@/src/components/Screen';
 import { Card } from '@/src/components/Card';
 import { Pill } from '@/src/components/Pill';
@@ -19,7 +20,7 @@ import { colors, fontFamily, fontSize, spacing } from '@/src/theme';
  * mother plants at all, and the server says so rather than showing zeroes.
  */
 export default function Motherstock() {
-  const drawer = useNavigation<{ openDrawer: () => void }>('/(drawer)');
+  const goBack = useGoBack();
   const { plan: planParam } = useLocalSearchParams<{ plan?: string }>();
 
   const [plan, setPlan] = useState<string | null>(planParam ?? null);
@@ -63,8 +64,8 @@ export default function Motherstock() {
   return (
     <Screen
       title="Motherstock"
-      leftIcon="menu"
-      onPressLeft={() => drawer.openDrawer()}
+      leftIcon="arrow-back"
+      onPressLeft={goBack}
       loading={line === null && !error && !!plan}
       error={error}
       onRetry={load}

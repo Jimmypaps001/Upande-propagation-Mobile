@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useNavigation, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { useGoBack } from '@/src/hooks/useGoBack';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/src/components/Screen';
@@ -20,7 +21,7 @@ import { borderRadius, colors, fontFamily, fontSize, spacing } from '@/src/theme
  */
 export default function Scan() {
   const router = useRouter();
-  const drawer = useNavigation<{ openDrawer: () => void }>('/(drawer)');
+  const goBack = useGoBack();
   const toast = useToast();
 
   const [permission, requestPermission] = useCameraPermissions();
@@ -68,7 +69,7 @@ export default function Scan() {
   const granted = permission?.granted === true;
 
   return (
-    <Screen title="Scan" leftIcon="menu" onPressLeft={() => drawer.openDrawer()} scroll={!granted || manual}>
+    <Screen title="Scan" leftIcon="arrow-back" onPressLeft={goBack} scroll={!granted || manual}>
       {!permission ? null : !granted ? (
         <View style={s.ask}>
           <Ionicons name="camera-outline" size={34} color={colors.textMuted} />

@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  ActivityIndicator,
   RefreshControl,
   StyleSheet,
   Text,
@@ -8,6 +7,8 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { SkeletonPage } from '@/src/components/Skeleton';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, fontFamily, fontSize } from '@/src/theme';
 import { KeyboardScrollView } from '@/src/components/KeyboardScrollView';
@@ -32,6 +33,8 @@ interface ScreenProps {
 
   /** Hide the scroll wrapper for screens that manage their own layout. */
   scroll?: boolean;
+  /** Centre the content vertically (sign-in), still scrolling when the keyboard is up. */
+  centered?: boolean;
   children: React.ReactNode;
 }
 
@@ -48,6 +51,7 @@ export function Screen({
   refreshing,
   onRefresh,
   scroll = true,
+  centered = false,
   children,
 }: ScreenProps) {
   const header = title || leftIcon || rightIcon ? (
@@ -75,8 +79,8 @@ export function Screen({
   let body: React.ReactNode;
   if (loading) {
     body = (
-      <View style={s.center}>
-        <ActivityIndicator size="large" color={color} />
+      <View style={s.skeleton}>
+        <SkeletonPage />
       </View>
     );
   } else if (error) {
@@ -96,7 +100,7 @@ export function Screen({
     // of the soft keyboard instead of hiding behind it.
     body = (
       <KeyboardScrollView
-        contentContainerStyle={s.scrollContent}
+        contentContainerStyle={[s.scrollContent, centered ? s.centered : null]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} /> : undefined
@@ -113,7 +117,10 @@ export function Screen({
     // The status bar strip takes the header's colour (white), the page below keeps its own.
     <SafeAreaView style={[s.root, header ? s.rootUnderHeader : null]} edges={['top', 'left', 'right']}>
       {header}
-      <View style={s.body}>{body}</View>
+      {/* Every page fades up into place as it opens, and again when it finishes loading. */}
+      <Animated.View key={loading ? 'loading' : 'ready'} entering={FadeInDown.duration(240)} style={s.body}>
+        {body}
+      </Animated.View>
     </SafeAreaView>
   );
 }
@@ -146,6 +153,8 @@ const s = StyleSheet.create({
     color: colors.text,
   },
   scrollContent: { padding: spacing.lg, paddingBottom: spacing.xxl },
+  skeleton: { padding: spacing.lg },
+  centered: { flexGrow: 1, justifyContent: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.md },
   errorText: { fontFamily: fontFamily.regular, fontSize: fontSize.md, color: colors.error, textAlign: 'center' },
   retryBtn: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },

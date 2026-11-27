@@ -11,6 +11,8 @@ export const StorageKeys = {
   // The propagation unit this phone records for. One phone sits in one unit,
   // so it is asked once at setup and restored on every launch.
   unit: 'unit',
+  // The unit's company, shown under it wherever the station is shown.
+  unitCompany: 'unit_company',
   // The propagation plan last worked to, so the home screen opens on it.
   plan: 'plan',
   // Units from the last successful setup load, offered before sign-in.
@@ -18,6 +20,8 @@ export const StorageKeys = {
   // Password, kept in the OS secure enclave. Fed back into the login endpoint
   // to silently re-authenticate when the server session expires.
   passwordBackup: 'password_backup',
+  // The last APK update check and its verdict, so the daily check is throttled.
+  apkUpdateCheck: 'apk_update_check',
 } as const;
 
 export type StorageKey = (typeof StorageKeys)[keyof typeof StorageKeys];

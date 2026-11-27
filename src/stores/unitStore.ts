@@ -11,29 +11,35 @@ import { storage, StorageKeys } from '@/src/services/storage';
 interface UnitState {
   hydrated: boolean;
   unit: string | null;
+  /** The company the unit's Warehouse belongs to. */
+  company: string | null;
   plan: string | null;
   hydrate: () => Promise<void>;
-  setUnit: (unit: string | null) => Promise<void>;
+  setUnit: (unit: string | null, company?: string | null) => Promise<void>;
   setPlan: (plan: string | null) => Promise<void>;
 }
 
 export const useUnitStore = create<UnitState>((set) => ({
   hydrated: false,
   unit: null,
+  company: null,
   plan: null,
 
   async hydrate() {
-    const [unit, plan] = await Promise.all([
+    const [unit, company, plan] = await Promise.all([
       storage.get(StorageKeys.unit),
+      storage.get(StorageKeys.unitCompany),
       storage.get(StorageKeys.plan),
     ]);
-    set({ hydrated: true, unit, plan });
+    set({ hydrated: true, unit, company, plan });
   },
 
-  async setUnit(unit) {
+  async setUnit(unit, company = null) {
     if (unit) await storage.set(StorageKeys.unit, unit);
     else await storage.remove(StorageKeys.unit);
-    set({ unit });
+    if (unit && company) await storage.set(StorageKeys.unitCompany, company);
+    else await storage.remove(StorageKeys.unitCompany);
+    set({ unit, company: unit ? company : null });
   },
 
   async setPlan(plan) {
@@ -43,5 +49,3 @@ export const useUnitStore = create<UnitState>((set) => ({
   },
 }));
 
-/** The unit has been chosen, so the app can open on its work. */
-export const setupComplete = (s: UnitState): boolean => !!s.unit;

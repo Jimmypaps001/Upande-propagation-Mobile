@@ -24,13 +24,17 @@ const colorsRaw = {
   primaryMuted: '#F5F5F5',
 
   // Text
-  text: '#171717',
-  textSecondary: '#525252',
-  textMuted: '#A3A3A3',
+  text: '#000000',
+  textSecondary: '#000000',
+  textMuted: '#000000',
   textOnPrimary: '#FFFFFF',
+  // The one grey text: a field's placeholder, so it never reads as a typed value.
+  placeholder: '#9CA3AF',
+  // Field and outline-button edges: visible, but grey, so the value inside is what stands out.
+  fieldBorder: '#9CA3AF',
 
   // Action
-  primary: '#171717',
+  primary: '#000000',
 
   // Status
   success: '#22C55E',
@@ -84,8 +88,8 @@ export function accentFor(stage: string | null | undefined): { fg: string; bg: s
 }
 
 export const fontFamily = {
-  regular: 'DMSans_400Regular',
-  medium: 'DMSans_500Medium',
+  regular: 'Poppins_400Regular',
+  medium: 'Poppins_500Medium',
   semiBold: 'Poppins_600SemiBold',
   bold: 'Poppins_700Bold',
 } as const;

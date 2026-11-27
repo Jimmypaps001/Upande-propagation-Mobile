@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useGoBack } from '@/src/hooks/useGoBack';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/src/components/Screen';
 import { Button } from '@/src/components/Button';
@@ -45,7 +46,7 @@ const STAGES = [
 export default function Batches() {
   const router = useRouter();
   const toast = useToast();
-  const drawer = useNavigation<{ openDrawer: () => void }>('/(drawer)');
+  const goBack = useGoBack();
   const { variety: fromScan } = useLocalSearchParams<{ variety?: string }>();
 
   const [rows, setRows] = useState<BatchRow[] | null>(null);
@@ -234,8 +235,8 @@ export default function Batches() {
   return (
     <Screen
       title={selecting ? `${chosen.length} selected` : 'Batches'}
-      leftIcon={selecting ? 'close' : 'menu'}
-      onPressLeft={() => (selecting ? setPicked(new Set()) : drawer.openDrawer())}
+      leftIcon={selecting ? 'close' : 'arrow-back'}
+      onPressLeft={() => (selecting ? setPicked(new Set()) : goBack())}
       rightIcon="qr-code-outline"
       onPressRight={() => router.push('/scan')}
       loading={rows === null && !error}
@@ -407,7 +408,6 @@ export default function Batches() {
           placeholder="Leave where they are"
           load={loadUnits}
           onChange={setMoveUnit}
-          helperText="Use this when the move is onto another trough or bench."
         />
         <Button
           label={moveStage ? `Move to ${moveStage}` : 'Move'}
@@ -422,10 +422,6 @@ export default function Batches() {
         title={`Losses on ${chosen.length} batch${chosen.length === 1 ? '' : 'es'}`}
         onClose={closeSheet}
       >
-        <Text style={s.sheetNote}>
-          The number is per batch, not split between them: you counted the dead tray by tray and a
-          figure the server divided is a figure nobody counted.
-        </Text>
         <LabeledInput
           label="Lost from each"
           value={dead}
@@ -537,10 +533,12 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 6,
     borderRadius: borderRadius.full,
-    backgroundColor: colors.surfaceAlt,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.primary,
   },
   chipOn: { backgroundColor: colors.primary },
-  chipText: { fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: colors.textSecondary },
+  chipText: { fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: colors.primary },
   chipTextOn: { color: colors.textOnPrimary },
   none: { fontFamily: fontFamily.regular, fontSize: fontSize.sm, color: colors.textSecondary },
   card: {
@@ -597,7 +595,8 @@ const s = StyleSheet.create({
     backgroundColor: colors.surface,
     borderTopLeftRadius: borderRadius.xl,
     borderTopRightRadius: borderRadius.xl,
-    maxHeight: '85%',
+    minHeight: '50%',
+    maxHeight: '90%',
   },
   sheetHead: {
     flexDirection: 'row',

@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import { StyleSheet } from 'react-native';
 import { colors, fontFamily, fontSize } from '@/src/theme';
 
@@ -12,8 +12,10 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        animation: 'fade',
         tabBarActiveTintColor: colors.text,
-        tabBarInactiveTintColor: colors.textMuted,
+        // Grey for the tabs you are not on, so the one you are on stands out.
+        tabBarInactiveTintColor: colors.placeholder,
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopWidth: StyleSheet.hairlineWidth,
@@ -29,7 +31,7 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: 'Home',
-          tabBarIcon: ({ color, size }) => <Ionicons name="home-outline" size={size} color={color as string} />,
+          tabBarIcon: ({ color, size }) => <Feather name="home" size={size - 2} color={color as string} />,
         }}
       />
       <Tabs.Screen
@@ -40,10 +42,10 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="settings"
+        name="plans"
         options={{
-          title: 'Settings',
-          tabBarIcon: ({ color, size }) => <Ionicons name="settings-outline" size={size} color={color as string} />,
+          title: 'Plans',
+          tabBarIcon: ({ color, size }) => <Ionicons name="calendar-outline" size={size} color={color as string} />,
         }}
       />
     </Tabs>

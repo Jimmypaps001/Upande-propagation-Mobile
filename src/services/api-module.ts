@@ -1,23 +1,18 @@
 /**
  * The server app module every endpoint of this app lives in.
  *
- * Unlike Post Harvest, nothing here is a site Server Script: the propagation
- * endpoints are whitelisted Python in upande_summer_flowers, so there is no
+ * Unlike Post Harvest, nothing here is a site Server Script: the endpoints are
+ * whitelisted Python in the upande_propagation Frappe app, so there is no
  * script-routing table and a method name maps straight to a path.
  *
- * One module answers every call. The server keeps the work split across
- * planning_api, crop_protocol, plant_receipt and tc_supply; mobile/api.py is
- * the face it shows the phone, so a refactor behind it needs no app release.
+ * One module answers every call -- the plan, the protocol, the arrivals, the
+ * batches and their logs. mobile/api.py is the face the server shows the phone,
+ * so a refactor behind it needs no app release.
  */
-export const API_MODULE = 'upande_summer_flowers.mobile.api';
+export const API_MODULE = 'upande_propagation.mobile.api';
 
-/**
- * Batches, their QR labels and their logs live in a different Frappe app, so
- * they answer on a different module. Both are named here rather than in the
- * services that call them, because which server module a call lands on is a
- * deployment fact and not something a screen should decide.
- */
-export const BATCH_MODULE = 'upande_propagation.mobile.api';
+/** Batches answer on the same module; kept as its own name for the services that use it. */
+export const BATCH_MODULE = API_MODULE;
 
 /** `/api/method/...` path and the routing args for `module.function`. */
 export function endpoint(method: string): { path: string; args: Record<string, string> } {

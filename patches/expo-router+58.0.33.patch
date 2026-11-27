@@ -1,0 +1,23 @@
+diff --git a/node_modules/expo-router/build/react-navigation/drawer/views/DrawerView.js b/node_modules/expo-router/build/react-navigation/drawer/views/DrawerView.js
+index bc3df33..183f370 100644
+--- a/node_modules/expo-router/build/react-navigation/drawer/views/DrawerView.js
++++ b/node_modules/expo-router/build/react-navigation/drawer/views/DrawerView.js
+@@ -127,13 +127,18 @@ function DrawerViewBase({ state, navigation, descriptors, defaultStatus, drawerC
+     const dimensions = (0, _elements.useFrameSize)((size)=>size, true);
+     const { colors } = (0, _native.useTheme)();
+     const drawerStatus = (0, _getDrawerStatusFromState.getDrawerStatusFromState)(state, defaultStatus);
++    // Upande: the drawer layout calls onOpen/onClose from a layout effect on
++    // mount, before this navigator is in expo-router's tree, so a no-op
++    // CLOSE_DRAWER there is reported as unhandled. Only dispatch a change.
+     const handleDrawerOpen = (0, _useLatestCallback.default)(()=>{
++        if (drawerStatus === 'open') return;
+         navigation.dispatchSync({
+             ..._native.DrawerActions.openDrawer(),
+             target: state.key
+         });
+     });
+     const handleDrawerClose = (0, _useLatestCallback.default)(()=>{
++        if (drawerStatus === 'closed') return;
+         navigation.dispatchSync({
+             ..._native.DrawerActions.closeDrawer(),
+             target: state.key

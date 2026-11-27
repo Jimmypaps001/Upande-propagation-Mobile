@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { Screen } from '@/src/components/Screen';
 import { Button } from '@/src/components/Button';
 import { LabeledInput } from '@/src/components/LabeledInput';
@@ -8,39 +10,45 @@ import { storage, StorageKeys } from '@/src/services/storage';
 import { colors, fontFamily, fontSize, spacing } from '@/src/theme';
 
 export default function Login() {
-  const [url, setUrl] = useState('');
+  const router = useRouter();
+  const server = useAuthStore((s) => s.server);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const login = useAuthStore((s) => s.login);
   const busy = useAuthStore((s) => s.busy);
   const error = useAuthStore((s) => s.error);
 
-  // The server and the email almost never change between shifts, so they come
-  // back filled in and only the password is asked for.
+  // The email almost never changes between shifts, so it comes back filled in
+  // and only the password is asked for. The server was chosen on the screen before.
   useEffect(() => {
-    storage.get(StorageKeys.instanceUrlBackup).then((v) => v && setUrl(v));
     storage.get(StorageKeys.emailBackup).then((v) => v && setEmail(v));
   }, []);
 
-  const canSubmit = !!url.trim() && !!email.trim() && !!password && !busy;
+  const canSubmit = !!server && !!email.trim() && !!password && !busy;
+  const submit = () => canSubmit && server && login(server, email.trim(), password);
 
   return (
-    <Screen>
+    <Screen centered>
       <View style={s.head}>
         <Image source={require('@/assets/images/upande_logo.png')} style={s.logo} resizeMode="contain" />
         <Text style={s.title}>Propagation</Text>
-        <Text style={s.sub}>Record what the unit received, and what it sent out.</Text>
+        {server ? (
+          <View style={s.serverRow}>
+            <Text style={s.server} numberOfLines={1}>
+              {server.replace(/^https?:\/\//, '')}
+            </Text>
+            <TouchableOpacity
+              onPress={() => router.replace('/server')}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Change server"
+            >
+              <Ionicons name="create-outline" size={fontSize.sm} color={colors.primary} />
+            </TouchableOpacity>
+          </View>
+        ) : null}
       </View>
-
-      <LabeledInput
-        label="Server"
-        value={url}
-        onChangeText={setUrl}
-        placeholder="marginpar.frappe.cloud"
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="url"
-      />
       <LabeledInput
         label="Email"
         value={email}
@@ -54,8 +62,12 @@ export default function Login() {
         label="Password"
         value={password}
         onChangeText={setPassword}
-        secureTextEntry
-        onSubmitEditing={() => canSubmit && login(url, email.trim(), password)}
+        secureTextEntry={!showPassword}
+        autoCapitalize="none"
+        autoCorrect={false}
+        trailingIcon={showPassword ? 'eye-off-outline' : 'eye-outline'}
+        onPressTrailing={() => setShowPassword((v) => !v)}
+        onSubmitEditing={submit}
         returnKeyType="go"
       />
 
@@ -63,7 +75,7 @@ export default function Login() {
 
       <Button
         label={busy ? 'Signing in…' : 'Sign in'}
-        onPress={() => login(url, email.trim(), password)}
+        onPress={submit}
         disabled={!canSubmit}
         loading={busy}
         style={{ marginTop: spacing.lg }}
@@ -76,11 +88,13 @@ const s = StyleSheet.create({
   head: { alignItems: 'center', marginBottom: spacing.xl, gap: spacing.xs },
   logo: { width: 140, height: 48, marginBottom: spacing.sm },
   title: { fontFamily: fontFamily.bold, fontSize: fontSize.xxl, color: colors.text },
-  sub: {
+  serverRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, maxWidth: '100%' },
+  server: {
+    flexShrink: 1,
     fontFamily: fontFamily.regular,
     fontSize: fontSize.sm,
-    color: colors.textSecondary,
-    textAlign: 'center',
+    lineHeight: fontSize.sm + 4,
+    color: colors.text,
   },
   error: {
     marginTop: spacing.md,

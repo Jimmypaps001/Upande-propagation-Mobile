@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '@/src/components/Screen';
 import { Button } from '@/src/components/Button';
 import { LabeledInput } from '@/src/components/LabeledInput';
+import { DateField } from '@/src/components/DateField';
 import { useToast } from '@/src/components/Toast';
 import {
   EVENTS,
@@ -94,7 +95,7 @@ export default function RecordEvent() {
         keyboardType="number-pad"
         placeholder="0"
       />
-      <LabeledInput label="On" value={on} onChangeText={setOn} placeholder="YYYY-MM-DD" />
+      <DateField label="On" value={on} onChange={setOn} maxDate={todayISO()} />
 
       {choices.length ? (
         <View style={s.block}>
@@ -164,10 +165,6 @@ export default function RecordEvent() {
         loading={busy}
         style={{ marginTop: spacing.lg }}
       />
-      <Text style={s.foot}>
-        This is written down as a submitted record. To correct it, cancel that record rather than
-        typing a different number here.
-      </Text>
     </Screen>
   );
 }

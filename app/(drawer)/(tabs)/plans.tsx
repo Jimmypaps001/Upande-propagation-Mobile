@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useNavigation, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
+import { useGoBack } from '@/src/hooks/useGoBack';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/src/components/Screen';
 import { Pill } from '@/src/components/Pill';
@@ -22,7 +23,7 @@ import { borderRadius, colors, fontFamily, fontSize, spacing } from '@/src/theme
  */
 export default function Plans() {
   const router = useRouter();
-  const drawer = useNavigation<{ openDrawer: () => void }>('/(drawer)');
+  const goBack = useGoBack();
 
   const [plans, setPlans] = useState<ProductionPlan[] | null>(null);
   const [propagated, setPropagated] = useState<PropagationVariety[]>([]);
@@ -98,8 +99,8 @@ export default function Plans() {
   return (
     <Screen
       title="Plans"
-      leftIcon="menu"
-      onPressLeft={() => drawer.openDrawer()}
+      leftIcon="arrow-back"
+      onPressLeft={goBack}
       loading={plans === null && !error}
       error={error}
       onRetry={load}
@@ -127,7 +128,7 @@ export default function Plans() {
       ) : null}
 
       {plans && plans.length === 0 ? (
-        <Text style={s.none}>No production plan on this server yet.</Text>
+        <Text style={s.none}>No plans yet.</Text>
       ) : null}
       {plans && plans.length > 0 && filtered.length === 0 ? (
         <Text style={s.none}>No plan for that variety.</Text>

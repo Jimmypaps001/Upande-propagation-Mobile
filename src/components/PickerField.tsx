@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Pressable,
   Modal,
   StyleSheet,
   Text,
@@ -109,91 +110,90 @@ export function PickerField({
         <Text style={[s.value, !value ? s.placeholder : null]} numberOfLines={1}>
           {chosen?.label ?? value ?? placeholder}
         </Text>
-        <Ionicons name="chevron-down" size={18} color={colors.textMuted} />
+        <Ionicons name="chevron-down" size={20} color={colors.text} />
       </TouchableOpacity>
       {helperText ? <Text style={s.helper}>{helperText}</Text> : null}
 
-      <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
-        <SafeAreaView style={s.sheet} edges={['top', 'left', 'right']}>
-          <View style={s.sheetHead}>
-            <TouchableOpacity onPress={() => setOpen(false)} hitSlop={8} style={s.sheetBtn}>
-              <Ionicons name="close" size={24} color={colors.text} />
-            </TouchableOpacity>
-            <Text style={s.sheetTitle} numberOfLines={1}>
-              {label}
-            </Text>
-            <View style={s.sheetBtn} />
-          </View>
-
-          <View style={s.searchWrap}>
-            <Ionicons name="search" size={18} color={colors.textMuted} />
-            <TextInput
-              style={s.search}
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Search"
-              placeholderTextColor={colors.textMuted}
-              autoCorrect={false}
-              autoCapitalize="none"
-            />
-            {query ? (
-              <TouchableOpacity onPress={() => setQuery('')} hitSlop={8}>
-                <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+      <Modal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)}>
+        <View style={s.backdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(false)} accessibilityLabel="Close" />
+          <SafeAreaView style={s.sheet} edges={['bottom', 'left', 'right']}>
+            <View style={s.sheetHead}>
+              <TouchableOpacity onPress={() => setOpen(false)} hitSlop={8} style={s.sheetBtn}>
+                <Ionicons name="close" size={24} color={colors.text} />
               </TouchableOpacity>
-            ) : null}
-          </View>
+              <Text style={s.sheetTitle} numberOfLines={1}>
+                {label}
+              </Text>
+              <View style={s.sheetBtn} />
+            </View>
 
-          {options === null && !error ? (
-            <View style={s.centre}>
-              <ActivityIndicator color={colors.primary} />
+            <View style={s.searchWrap}>
+              <Ionicons name="search" size={18} color={colors.textMuted} />
+              <TextInput
+                style={s.search}
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Search"
+                placeholderTextColor={colors.placeholder}
+                autoCorrect={false}
+                autoCapitalize="none"
+              />
+              {query ? (
+                <TouchableOpacity onPress={() => setQuery('')} hitSlop={8}>
+                  <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+                </TouchableOpacity>
+              ) : null}
             </View>
-          ) : error ? (
-            <View style={s.centre}>
-              <Text style={s.error}>{error}</Text>
-            </View>
-          ) : (
-            <FlatList
-              data={[...favourites, ...rest]}
-              keyExtractor={(o) => o.value}
-              keyboardShouldPersistTaps="handled"
-              ListEmptyComponent={<Text style={s.none}>Nothing matches “{query}”.</Text>}
-              renderItem={({ item, index }) => (
-                <>
-                  {favourites.length > 0 && index === 0 ? (
-                    <Text style={s.group}>{favouriteHeading}</Text>
-                  ) : null}
-                  {favourites.length > 0 && index === favourites.length ? (
-                    <Text style={s.group}>Everything else</Text>
-                  ) : null}
-                  <TouchableOpacity
-                    style={s.option}
-                    activeOpacity={0.7}
-                    onPress={() => {
-                      lightHaptic();
-                      onChange(item.value, item);
-                      setOpen(false);
-                      setQuery('');
-                    }}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text style={s.optionLabel} numberOfLines={1}>
-                        {item.label}
-                      </Text>
-                      {item.hint ? (
-                        <Text style={s.optionHint} numberOfLines={1}>
-                          {item.hint}
-                        </Text>
-                      ) : null}
-                    </View>
-                    {item.value === value ? (
-                      <Ionicons name="checkmark" size={20} color={colors.leaf} />
+
+            {options === null && !error ? (
+              <View style={s.centre}>
+                <ActivityIndicator color={colors.primary} />
+              </View>
+            ) : error ? (
+              <View style={s.centre}>
+                <Text style={s.error}>{error}</Text>
+              </View>
+            ) : (
+              <FlatList
+                data={[...favourites, ...rest]}
+                keyExtractor={(o) => o.value}
+                keyboardShouldPersistTaps="handled"
+                ListEmptyComponent={<Text style={s.none}>Nothing matches “{query}”.</Text>}
+                renderItem={({ item, index }) => (
+                  <>
+                    {favourites.length > 0 && index === 0 ? <Text style={s.group}>{favouriteHeading}</Text> : null}
+                    {favourites.length > 0 && index === favourites.length ? (
+                      <Text style={s.group}>Everything else</Text>
                     ) : null}
-                  </TouchableOpacity>
-                </>
-              )}
-            />
-          )}
-        </SafeAreaView>
+                    <TouchableOpacity
+                      style={s.option}
+                      activeOpacity={0.7}
+                      onPress={() => {
+                        lightHaptic();
+                        onChange(item.value, item);
+                        setOpen(false);
+                        setQuery('');
+                      }}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={s.optionLabel} numberOfLines={1}>
+                          {item.label}
+                        </Text>
+                        {item.hint ? (
+                          <Text style={s.optionHint} numberOfLines={1}>
+                            {item.hint}
+                          </Text>
+                        ) : null}
+                      </View>
+                      {item.value === value ? <Ionicons name="checkmark" size={20} color={colors.leaf} /> : null}
+                    </TouchableOpacity>
+                  </>
+                )}
+              />
+            )}
+          </SafeAreaView>
+        </View>
       </Modal>
     </View>
   );
@@ -235,7 +235,7 @@ export function ChipChoice({
 
 const s = StyleSheet.create({
   label: {
-    fontFamily: fontFamily.semiBold,
+    fontFamily: fontFamily.bold,
     fontSize: fontSize.sm,
     color: colors.text,
     marginBottom: spacing.sm,
@@ -244,23 +244,32 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.background,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: colors.fieldBorder,
     borderRadius: borderRadius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
+    minHeight: 52,
   },
   fieldDisabled: { opacity: 0.5 },
-  value: { flex: 1, fontFamily: fontFamily.regular, fontSize: fontSize.md, color: colors.text },
-  placeholder: { color: colors.textMuted },
+  value: { flex: 1, fontFamily: fontFamily.medium, fontSize: fontSize.md, color: colors.text },
+  placeholder: { fontFamily: fontFamily.regular, color: colors.placeholder },
   helper: {
     fontFamily: fontFamily.regular,
     fontSize: fontSize.xs,
     color: colors.textMuted,
     marginTop: spacing.xs,
   },
-  sheet: { flex: 1, backgroundColor: colors.surface },
+  backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
+  // A bottom sheet: half the screen at least, never the whole of it.
+  sheet: {
+    height: '65%',
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: borderRadius.xl,
+    borderTopRightRadius: borderRadius.xl,
+    overflow: 'hidden',
+  },
   sheetHead: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -322,9 +331,11 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: 8,
     borderRadius: borderRadius.full,
-    backgroundColor: colors.surfaceAlt,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.primary,
   },
   chipOn: { backgroundColor: colors.primary },
-  chipText: { fontFamily: fontFamily.medium, fontSize: fontSize.sm, color: colors.textSecondary },
+  chipText: { fontFamily: fontFamily.medium, fontSize: fontSize.sm, color: colors.primary },
   chipTextOn: { color: colors.textOnPrimary },
 });
