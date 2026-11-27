@@ -30,7 +30,10 @@
       },
       "predictiveBackGestureEnabled": false,
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 102
+      "versionCode": 102,
+      "permissions": [
+        "android.permission.REQUEST_INSTALL_PACKAGES"
+      ]
     },
     "plugins": [
       "./plugins/withBuildTuning",
@@ -76,7 +79,15 @@
       "translucent": true
     },
     "extra": {
-      "githubRepo": "Jimmypaps001/upande-propagation"
+      "githubRepo": "Jimmypaps001/upande-propagation",
+      "otaBaseUrl": "https://jimmypaps001.github.io/upande-propagation/ota",
+      "runtimeSdk": 57
+    },
+    "updates": {
+      "enabled": true,
+      "url": "https://jimmypaps001.github.io/upande-propagation/ota/android/0.1/manifest.json",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   }
 }

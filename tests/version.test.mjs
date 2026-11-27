@@ -12,6 +12,7 @@ import {
   nextVersion,
   parseCommit,
   parseVersion,
+  bumpFor,
   releaseKindFor,
   releaseNotes,
   runtimeVersionFor,
@@ -65,9 +66,12 @@ check('runtime of 1.0.6 is "1.0"', runtimeVersionFor('1.0.6') === '1.0');
 check('runtime of 2.13.4 is "2.13"', runtimeVersionFor('2.13.4') === '2.13');
 // No expo-updates in this app, so there is no OTA route to take: every
 // version, patch bump or not, produces an APK.
-check('x.y.0 builds an APK', releaseKindFor('1.1.0') === 'apk');
-check('a patch bump also builds an APK', releaseKindFor('1.1.1') === 'apk');
-check('so does a major', releaseKindFor('2.0.0') === 'apk');
+check('x.y.0 builds an APK', releaseKindFor('1.1.0', '1.0') === 'apk');
+check('a patch on the same runtime ships OTA', releaseKindFor('1.1.1', '1.1') === 'ota');
+check('so does a major', releaseKindFor('2.0.0', '1.49') === 'apk');
+check('a new Expo SDK turns a patch into a minor', bumpFor('patch', 58, 57) === 'minor');
+check('the same SDK keeps a patch', bumpFor('patch', 58, 58) === 'patch');
+check('an explicit major stays a major', bumpFor('major', 58, 57) === 'major');
 check('a patch keeps the runtime', runtimeVersionFor(nextVersion('1.0.5')) === '1.0');
 check('a rollover moves the runtime', runtimeVersionFor(nextVersion('1.0.99')) === '1.1');
 

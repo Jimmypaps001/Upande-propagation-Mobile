@@ -20,8 +20,8 @@
  * package.json is kept in sync so `npm version`-style tooling stays honest.
  *
  * `--apply` also writes `expo.runtimeVersion` as the literal "major.minor"
- * string. In Post Harvest that is the expo-updates compatibility gate; here it
- * is only a label on the build, because this app has no OTA channel.
+ * string: the expo-updates compatibility gate. A patch release keeps the
+ * runtime and ships over the air; a new minor or major moves it and needs an APK.
  *
  * Usage:
  *   node scripts/version.mjs                 # print the next version (dry run)
@@ -167,14 +167,22 @@ export function versionCodeFor(version) {
   return (major * MINOR_LIMIT + minor) * PATCH_LIMIT + patch;
 }
 
-/** x.y.0 opens a new runtime and needs an APK; every other patch ships OTA. */
-export function releaseKindFor(_version) {
-  // Post Harvest ships a JS-only update over the air on a patch bump and an
-  // APK when the runtime opens. This app carries no expo-updates, so there is
-  // no channel to publish to and every release is an APK. Kept as a function
-  // rather than deleted: adding OTA later is restoring one line, and the
-  // workflows already branch on what it returns.
-  return 'apk';
+/**
+ * `ota` when the new version stays on the runtime the installed APKs already
+ * have; anything else (a new minor/major) needs an APK.
+ */
+export function releaseKindFor(version, currentRuntimeVersion) {
+  return currentRuntimeVersion === runtimeVersionFor(version) ? 'ota' : 'apk';
+}
+
+/**
+ * The Expo SDK the installed APKs of this runtime were built with. A JS bundle
+ * from another SDK crashes on them, so a new SDK can never go out over the air:
+ * a patch bump is promoted to a minor one (new runtime, new APK).
+ */
+export function bumpFor(requestedBump, expoSdk, runtimeSdk) {
+  const sdkChanged = Number.isFinite(expoSdk) && runtimeSdk != null && runtimeSdk !== expoSdk;
+  return sdkChanged && requestedBump === 'patch' ? 'minor' : requestedBump;
 }
 
 const SECTIONS = [
@@ -236,8 +244,11 @@ function main(argv) {
   const currentVersion = appConfig.expo.version;
   const tag = lastTag();
   const commits = commitsSince(tag).map(parseCommit);
+  const expoSdk = Number(String(pkg.dependencies?.expo ?? '').replace(/^[^\d]*/, '').split('.')[0]);
+  const runtimeSdk = appConfig.expo.extra?.runtimeSdk;
+  const currentRuntimeVersion = appConfig.expo.runtimeVersion;
   // Always one step per merge; --bump only exists to skip to a round number.
-  const bump = flagValue('bump') ?? 'patch';
+  const bump = bumpFor(flagValue('bump') ?? 'patch', expoSdk, runtimeSdk);
   // --set X.Y.Z puts the version somewhere specific, e.g. 1.0.0 to start a new
   // release line; otherwise one odometer step.
   const setTo = flagValue('set');
@@ -256,12 +267,20 @@ function main(argv) {
      * version by the same command that sets it. `expo-updates` refuses a
      * bundle whose runtime does not match the installed build, so a 1.1.0
      * device can never be handed a 1.0.x JS bundle.
-     *
-     * `updates.url` is deliberately NOT touched: it points at the Frappe
-     * manifest endpoint, which reads the runtime from the
-     * `expo-runtime-version` request header. See docs/OTA.md.
      */
     appConfig.expo.runtimeVersion = runtimeVersion;
+    if (Number.isFinite(expoSdk)) {
+      appConfig.expo.extra = { ...appConfig.expo.extra, runtimeSdk: expoSdk };
+    }
+    // The update URL is the published manifest itself (GitHub Pages), one folder
+    // per runtime, so it moves with the runtime.
+    const updates = appConfig.expo.updates;
+    if (updates?.url?.includes('/ota/android/')) {
+      updates.url = updates.url.replace(
+        /\/ota\/android\/[^/]+\/manifest\.json$/,
+        `/ota/android/${runtimeVersion}/manifest.json`,
+      );
+    }
     writeFileSync(APP_JSON, `${JSON.stringify(appConfig, null, 2)}\n`);
 
     pkg.version = version;
@@ -279,7 +298,8 @@ function main(argv) {
           version,
           versionCode,
           runtimeVersion,
-          release: releaseKindFor(version),
+          currentRuntimeVersion,
+          release: releaseKindFor(version, currentRuntimeVersion),
           bump,
           tag: `v${version}`,
           previousTag: tag,

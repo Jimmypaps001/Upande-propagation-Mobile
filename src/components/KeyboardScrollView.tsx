@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Keyboard, ScrollView, StyleSheet, TextInput, View, type ScrollViewProps } from 'react-native';
+import {
+  Keyboard,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+  type HostInstance,
+  type ScrollViewInstance,
+  type ScrollViewProps,
+} from 'react-native';
 import { spacing } from '@/src/theme';
 /**
  * Post Harvest carries this flag because its 1.0 APK was built with the
@@ -21,8 +30,8 @@ const GAP = spacing.lg;
  * only as far as the focused field needs.
  */
 export function KeyboardScrollView({ children, contentContainerStyle, onScroll, onLayout, ...rest }: ScrollViewProps) {
-  const scrollRef = useRef<ScrollView>(null);
-  const frameRef = useRef<View>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const frameRef = useRef<HostInstance>(null);
   const keyboardTop = useRef<number | null>(null);
   const scrollY = useRef(0);
   const [covered, setCovered] = useState(0);
