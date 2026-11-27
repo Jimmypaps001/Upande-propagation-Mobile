@@ -24,7 +24,6 @@ const DARK_A = '#171717';
 const DARK_B = '#1C1917';
 const DARK_LOSS_ACTIVE = '#3B0A0A';
 
-const STAGES = ['Sticking', 'Callusing', 'Rooting', 'Nursery', 'Hardening', 'Ready for Dispatch'];
 
 export default function Home() {
   const insets = useSafeAreaInsets();
@@ -201,7 +200,7 @@ export default function Home() {
             <View style={s.stageCard}>
               <Text style={s.stageLabel}>PLANTS BY STAGE</Text>
               <View style={s.stageGrid}>
-                {STAGES.map((st) => {
+                {(data?.by_stage ?? []).map((r) => r.stage).map((st) => {
                   const r = k.byStage.get(st);
                   return (
                     <View key={st} style={s.stageStat}>
@@ -209,7 +208,7 @@ export default function Home() {
                         {(r?.plants ?? 0).toLocaleString()}
                       </Text>
                       <Text style={s.stageName} numberOfLines={1}>
-                        {st === 'Ready for Dispatch' ? 'Ready' : st}
+                        {st}
                       </Text>
                       <Text style={s.stageSub}>
                         {r?.batches ?? 0} {r?.batches === 1 ? 'batch' : 'batches'}

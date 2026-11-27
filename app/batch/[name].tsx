@@ -11,14 +11,16 @@ import { LabeledInput } from '@/src/components/LabeledInput';
 import { PickerField, type PickerOption } from '@/src/components/PickerField';
 import { useToast } from '@/src/components/Toast';
 import { lightHaptic, successHaptic } from '@/src/services/feedback';
+import { addLog, batchDetail, diseases as listDiseases, type BatchDetail } from '@/src/services/batches-api';
 import {
-  SCOUTING,
-  addLog,
-  batchDetail,
-  diseases as listDiseases,
-  type Activity,
-  type BatchDetail,
-} from '@/src/services/batches-api';
+  batchMaterials,
+  batchStages,
+  logActivities,
+  requestMaterials,
+  stickCuttings,
+  stickableLogs,
+  type LogActivity,
+} from '@/src/services/model-api';
 import {
   batchActivities,
   dispatchBatch,
@@ -32,16 +34,6 @@ import {
 } from '@/src/services/operations-api';
 import { userMessage } from '@/src/services/user-message';
 import { accentFor, borderRadius, colors, fontFamily, fontSize, spacing } from '@/src/theme';
-
-const STAGES = [
-  'Cutting',
-  'Sticking',
-  'Callusing',
-  'Rooting',
-  'Nursery',
-  'Hardening',
-  'Ready for Dispatch',
-];
 
 /**
  * One batch: where it is, what it came in on, and the three things done to it.
@@ -68,7 +60,10 @@ export default function Batch() {
   const [refreshing, setRefreshing] = useState(false);
 
   const [logging, setLogging] = useState(false);
-  const [activity, setActivity] = useState<Activity | null>(null);
+  const [activity, setActivity] = useState<string | null>(null);
+  // The activity records' own flags: which one is scouting, which records losses.
+  const [flags, setFlags] = useState<Record<string, LogActivity>>({});
+  const [nextStages, setNextStages] = useState<string[]>([]);
   const [qty, setQty] = useState('');
   const [mortality, setMortality] = useState('');
   const [observations, setObservations] = useState('');
@@ -84,6 +79,8 @@ export default function Batch() {
   const [moveUnit, setMoveUnit] = useState<string | null>(null);
   const [targets, setTargets] = useState<DispatchTargets | null>(null);
   const [sendQty, setSendQty] = useState('');
+  const [materials, setMaterials] = useState<{ requests: Record<string, unknown>[]; outstanding: Record<string, unknown>[] } | null>(null);
+  const [stickable, setStickable] = useState<{ name: string; log_date: string; qty_done_today: number }[]>([]);
   const [sendTo, setSendTo] = useState<string | null>(null);
   const [sendFarm, setSendFarm] = useState<string | null>(null);
 
@@ -92,11 +89,17 @@ export default function Batch() {
       (async () => {
         try {
           setError(null);
-          const [detail, verdicts, plan] = await Promise.all([
+          const [detail, verdicts, plan, acts, stages] = await Promise.all([
             batchDetail(String(name)),
             batchActivities(String(name)).catch(() => null),
             stagePlan(String(name)).catch(() => null),
+            logActivities(String(name)).catch(() => []),
+            batchStages(String(name)).catch(() => null),
           ]);
+          setFlags(Object.fromEntries(acts.map((a) => [a.name, a])));
+          batchMaterials(String(name)).then(setMaterials).catch(() => setMaterials(null));
+          stickableLogs(String(name)).then(setStickable).catch(() => setStickable([]));
+          setNextStages(stages?.next ?? []);
           setData(detail);
           setActs(verdicts);
           setLadder(plan?.ladder ?? null);
@@ -116,19 +119,19 @@ export default function Batch() {
   // something that can actually be saved. Derived rather than written into
   // state by an effect: the chosen activity is only ever an override of it,
   // and storing the default as well would be two sources for one answer.
-  const suggested = useMemo<Activity | null>(() => {
+  const suggested = useMemo<string | null>(() => {
     if (!acts) return null;
-    const first = acts.activities.find((a) => a.allowed && a.activity !== 'Mortality Count');
-    return ((first?.activity ?? acts.allowed[0]) as Activity) ?? null;
-  }, [acts]);
+    const first = acts.activities.find((a) => a.allowed && !flags[a.activity]?.records_losses);
+    return first?.activity ?? acts.allowed[0] ?? null;
+  }, [acts, flags]);
   const chosen = activity ?? suggested;
 
   useEffect(() => {
-    if (chosen !== SCOUTING || diseaseList.length) return;
+    if (!chosen || !flags[chosen]?.is_scouting || diseaseList.length) return;
     listDiseases()
       .then(setDiseaseList)
       .catch(() => setDiseaseList([]));
-  }, [chosen, diseaseList.length]);
+  }, [chosen, flags, diseaseList.length]);
 
   useEffect(() => {
     if (sheet !== 'dispatch' || targets) return;
@@ -144,7 +147,7 @@ export default function Batch() {
   };
 
   const b = (data?.batch ?? {}) as Record<string, unknown>;
-  const scouting = chosen === SCOUTING;
+  const scouting = !!chosen && !!flags[chosen]?.is_scouting;
   const verdict = acts?.activities.find((a) => a.activity === chosen);
   const blocked = !!verdict && !verdict.allowed;
 
@@ -407,7 +410,7 @@ export default function Batch() {
                       ]}
                       onPress={() => {
                         lightHaptic();
-                        setActivity(a.activity as Activity);
+                        setActivity(a.activity);
                       }}
                       activeOpacity={0.7}
                     >
@@ -549,6 +552,67 @@ export default function Batch() {
             </View>
           )}
 
+          {stickable.length ? (
+            <Card title="Cuttings to stick">
+              {stickable.map((l) => (
+                <View key={l.name} style={s.logRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.logActivity}>{l.log_date}</Text>
+                    <Text style={s.logActivity}>{Number(l.qty_done_today || 0).toLocaleString()} stems</Text>
+                  </View>
+                  <Button
+                    label="Stick"
+                    variant="outline"
+                    onPress={async () => {
+                      try {
+                        const r = await stickCuttings(l.name);
+                        toast.showSuccess(`Stuck into ${String(r.batch ?? r.name ?? 'a new batch')}.`);
+                        load();
+                      } catch (e) {
+                        toast.showError(userMessage(e, 'Could not stick them.'));
+                      }
+                    }}
+                  />
+                </View>
+              ))}
+            </Card>
+          ) : null}
+
+          {materials && (materials.outstanding.length || materials.requests.length) ? (
+            <Card title="Materials">
+              {materials.outstanding.map((m, i) => (
+                <View key={`o-${i}`} style={s.logRow}>
+                  <Text style={[s.logActivity, { flex: 1 }]}>{String(m.item_name ?? m.item_code ?? '')}</Text>
+                  <Text style={s.logActivity}>
+                    {Number(m.qty ?? 0).toLocaleString()} {String(m.uom ?? '')}
+                  </Text>
+                </View>
+              ))}
+              {materials.requests.map((r, i) => (
+                <View key={`r-${i}`} style={s.logRow}>
+                  <Text style={[s.logActivity, { flex: 1 }]}>{String(r.name ?? '')}</Text>
+                  <Text style={s.logActivity}>{String(r.status ?? '')}</Text>
+                </View>
+              ))}
+              {materials.outstanding.length ? (
+                <Button
+                  label="Request materials"
+                  variant="outline"
+                  onPress={async () => {
+                    try {
+                      const r = await requestMaterials(String(name));
+                      toast.showSuccess(`${String(r.name ?? 'Request')} created.`);
+                      load();
+                    } catch (e) {
+                      toast.showError(userMessage(e, 'Could not request them.'));
+                    }
+                  }}
+                  style={{ marginTop: spacing.sm }}
+                />
+              ) : null}
+            </Card>
+          ) : null}
+
           {data.logs?.length ? (
             <Card title={`Logs (${data.logs.length})`}>
               {[...data.logs].reverse().slice(0, 25).map((l) => (
@@ -594,7 +658,7 @@ export default function Batch() {
       {/* -------------------------------------------------------- the sheets */}
       <Sheet open={sheet === 'move'} title="Move it on" onClose={() => setSheet(null)}>
         <View style={s.chips}>
-          {[...STAGES, 'Completed'].map((st) => (
+          {nextStages.map((st) => (
             <TouchableOpacity
               key={st}
               style={[s.chip, moveStage === st ? s.chipOn : null]}

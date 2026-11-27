@@ -17,18 +17,9 @@ import {
   recordMortality,
   warehouses,
 } from '@/src/services/operations-api';
+import { stageOrder } from '@/src/services/model-api';
 import { userMessage } from '@/src/services/user-message';
 import { accentFor, borderRadius, colors, fontFamily, fontSize, spacing } from '@/src/theme';
-
-const STAGES = [
-  'Cutting',
-  'Sticking',
-  'Callusing',
-  'Rooting',
-  'Nursery',
-  'Hardening',
-  'Ready for Dispatch',
-];
 
 /**
  * What is on the bench, and the two things anyone does to it.
@@ -51,6 +42,11 @@ export default function Batches() {
 
   const [rows, setRows] = useState<BatchRow[] | null>(null);
   const [stage, setStage] = useState<string | null>(null);
+  // The server's stage list (Propagation Stage records), ending with Completed.
+  const [stages, setStages] = useState<string[]>([]);
+  useEffect(() => {
+    stageOrder().then(setStages).catch(() => setStages([]));
+  }, []);
   const [variety, setVariety] = useState<string | null>(fromScan ? String(fromScan) : null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -275,7 +271,7 @@ export default function Batches() {
         contentContainerStyle={s.filters}
       >
         <Chip label="All stages" on={!stage} onPress={() => setStage(null)} />
-        {STAGES.map((st) => {
+        {stages.filter((st) => st !== stages[stages.length - 1]).map((st) => {
           const n = (rows ?? []).filter(
             (r) => r.current_stage === st && (!variety || r.variety === variety),
           ).length;
@@ -339,7 +335,7 @@ export default function Batches() {
                 style={[
                   s.barFill,
                   {
-                    width: `${pct(b)}%`,
+                    width: `${pct(b, stages)}%`,
                     backgroundColor: a.fg,
                   },
                 ]}
@@ -398,7 +394,7 @@ export default function Batches() {
           back saying so.
         </Text>
         <View style={s.filters}>
-          {[...STAGES, 'Completed'].map((st) => (
+          {stages.map((st) => (
             <Chip key={st} label={st} on={moveStage === st} onPress={() => setMoveStage(st)} />
           ))}
         </View>
@@ -468,11 +464,11 @@ export default function Batches() {
   );
 }
 
-/** How far along the ladder this batch is, as a share of the seven rungs. */
-function pct(b: BatchRow): number {
-  const i = STAGES.indexOf(b.current_stage ?? '');
-  if (i < 0) return b.current_stage === 'Completed' ? 100 : 0;
-  return Math.round(((i + 1) / STAGES.length) * 100);
+/** How far along the server's stage list this batch is (the last entry is Completed). */
+function pct(b: BatchRow, stages: string[]): number {
+  if (!stages.length) return 0;
+  const i = stages.indexOf(b.current_stage ?? '');
+  return i < 0 ? 0 : Math.round(((i + 1) / stages.length) * 100);
 }
 
 function Sheet({

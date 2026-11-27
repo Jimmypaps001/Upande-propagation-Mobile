@@ -4,7 +4,8 @@ import { usePathname, useRouter, type Href } from 'expo-router';
 import { DrawerContentScrollView, type DrawerContentComponentProps } from 'expo-router/drawer';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather, Ionicons } from '@expo/vector-icons';
-import { EVENTS, type EventKey } from '@/src/services/propagation-api';
+import { useEffect, useState } from 'react';
+import { fieldOptions } from '@/src/services/model-api';
 import { lightHaptic } from '@/src/services/feedback';
 import { useAuthStore } from '@/src/stores/authStore';
 import { APP_NAME, APP_VERSION } from '@/src/updates/version';
@@ -42,15 +43,13 @@ const PLAN: NavLink[] = [
   { href: '/motherstock', label: 'Motherstock', icon: 'git-branch-outline' },
 ];
 
-function eventIcon(key: EventKey): IconName {
-  if (key === 'TC Received') return 'cube-outline';
-  if (key === 'Roots Withdrawn') return 'snow-outline';
-  if (key === 'Plants To Farm') return 'leaf-outline';
-  return 'alert-circle-outline';
-}
-
 export function Sidebar(props: DrawerContentComponentProps) {
   const insets = useSafeAreaInsets();
+  // The events the server's Propagation Actual accepts; none on a site without plans.
+  const [events, setEvents] = useState<string[]>([]);
+  useEffect(() => {
+    fieldOptions('Summer Flower Propagation Actual', 'event').then(setEvents).catch(() => setEvents([]));
+  }, []);
   const server = useAuthStore((s) => s.baseUrl ?? s.server);
   const router = useRouter();
   const path = usePathname();
@@ -140,14 +139,14 @@ export function Sidebar(props: DrawerContentComponentProps) {
           ))}
         </View>
 
-        <Text style={s.groupLabel}>Record something</Text>
+        {events.length ? <Text style={s.groupLabel}>Record something</Text> : null}
         <View style={s.group}>
-          {EVENTS.map((e) => (
+          {events.map((ev) => (
             <Row
-              key={e.key}
-              icon={eventIcon(e.key)}
-              label={e.title}
-              onPress={() => go({ pathname: '/record/[event]', params: { event: e.key } })}
+              key={ev}
+              icon="create-outline"
+              label={ev}
+              onPress={() => go({ pathname: '/record/[event]', params: { event: ev } })}
             />
           ))}
         </View>

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/src/components/Screen';
 import { Button } from '@/src/components/Button';
 import { LabeledInput } from '@/src/components/LabeledInput';
@@ -11,7 +10,6 @@ import { PhotoCapture } from '@/src/components/PhotoCapture';
 import { useToast } from '@/src/components/Toast';
 import { successHaptic } from '@/src/services/feedback';
 import {
-  FORMS,
   newConsignment,
   nextConsignmentCode,
   suppliers,
@@ -19,7 +17,7 @@ import {
   warehouses,
   type ArrivalForm,
 } from '@/src/services/operations-api';
-import { openPlantOrders, type OpenOrder } from '@/src/services/planning-api';
+import { fieldOptions } from '@/src/services/model-api';
 import { attachToDoc } from '@/src/services/upload';
 import { userMessage } from '@/src/services/user-message';
 import { borderRadius, colors, fontFamily, fontSize, spacing } from '@/src/theme';
@@ -39,9 +37,8 @@ export default function NewArrival() {
   const toast = useToast();
 
   const [supplier, setSupplier] = useState<string | null>(null);
-  const [supplierLabel, setSupplierLabel] = useState<string | null>(null);
   const [variety, setVariety] = useState<string | null>(null);
-  const [form, setForm] = useState<ArrivalForm>('Tissue Culture');
+  const [form, setForm] = useState<ArrivalForm | null>(null);
   const [qty, setQty] = useState('');
   const [arrivalDate, setArrivalDate] = useState(toISODate(new Date()));
   const [warehouse, setWarehouse] = useState<string | null>(null);
@@ -51,8 +48,16 @@ export default function NewArrival() {
   const [waybill, setWaybill] = useState<string | null>(null);
 
   const [code, setCode] = useState<string | null>(null);
-  const [ordered, setOrdered] = useState<OpenOrder[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [forms, setForms] = useState<string[]>([]);
+  useEffect(() => {
+    fieldOptions('Plant Consignment', 'form')
+      .then((o) => {
+        setForms(o);
+        setForm((f) => f ?? o[0] ?? null);
+      })
+      .catch(() => setForms([]));
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -66,27 +71,6 @@ export default function NewArrival() {
     })();
   }, []);
 
-  // What was ordered, if anything was. A delivery does not need a purchase order
-  // behind it -- plants turn up against a phone call often enough -- but when
-  // there is one, the outstanding figure is worth seeing before typing a count.
-  useEffect(() => {
-    if (!supplier && !variety) return;
-    let alive = true;
-    (async () => {
-      try {
-        const res = await openPlantOrders({
-          supplier: supplier ?? undefined,
-          variety: variety ?? undefined,
-        });
-        if (alive) setOrdered(res.orders);
-      } catch {
-        if (alive) setOrdered(null);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [supplier, variety]);
 
   const loadSuppliers = useCallback(
     async (): Promise<PickerOption[]> =>
@@ -125,10 +109,6 @@ export default function NewArrival() {
   const count = Number(qty.replace(/[^0-9]/g, '')) || 0;
   const ready = !!supplier && !!variety && count > 0;
 
-  const outstanding = (ordered ?? [])
-    .flatMap((o) => o.lines)
-    .filter((l) => !variety || l.item_code === variety)
-    .reduce((sum, l) => sum + l.outstanding, 0);
 
   const save = async () => {
     if (!ready || busy) return;
@@ -139,7 +119,7 @@ export default function NewArrival() {
         variety: variety!,
         qty: count,
         arrivalDate,
-        form,
+        form: form ?? undefined,
         warehouse: warehouse ?? undefined,
         deliveryNote: deliveryNote.trim() || undefined,
         rate: Number(rate.replace(/[^0-9.]/g, '')) || 0,
@@ -192,10 +172,7 @@ export default function NewArrival() {
         value={supplier}
         placeholder="Who delivered it"
         load={loadSuppliers}
-        onChange={(v, o) => {
-          setSupplier(v);
-          setSupplierLabel(o.label);
-        }}
+        onChange={(v) => setSupplier(v)}
       />
 
       <PickerField
@@ -206,20 +183,11 @@ export default function NewArrival() {
         onChange={setVariety}
       />
 
-      {outstanding > 0 ? (
-        <View style={s.ordered}>
-          <Ionicons name="document-text-outline" size={16} color={colors.mist} />
-          <Text style={s.orderedText}>
-            {outstanding.toLocaleString()} still outstanding on an open order
-            {supplierLabel ? ` with ${supplierLabel}` : ''}.
-          </Text>
-        </View>
-      ) : null}
 
       <ChipChoice
         label="Form"
         value={form}
-        options={FORMS}
+        options={forms}
         onChange={(v) => setForm(v as ArrivalForm)}
       />
 
@@ -282,7 +250,7 @@ export default function NewArrival() {
       />
 
       <Button
-        label={ready ? `Record ${count.toLocaleString()} ${form.toLowerCase()}` : 'Record the arrival'}
+        label={ready ? `Record ${count.toLocaleString()} ${(form ?? '').toLowerCase()}` : 'Record the arrival'}
         onPress={save}
         loading={busy}
         disabled={!ready}

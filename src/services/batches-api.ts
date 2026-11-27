@@ -213,7 +213,8 @@ export const SCOUTING: Activity = 'Disease / Scouting';
 
 export interface LogInput {
   batch: string;
-  activity: Activity;
+  /** An activity the server offered for this batch (log_activities). */
+  activity: string;
   on?: string | null;
   qtyDone?: number;
   mortality?: number;
