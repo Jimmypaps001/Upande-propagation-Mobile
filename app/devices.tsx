@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/src/components/Screen';
 import { Card } from '@/src/components/Card';
@@ -240,12 +240,18 @@ function StatusBadge({ status, count }: { status: InstallStatus; count?: number 
 
 function DeviceRow({ row, serverNow, mine }: { row: InstallRow; serverNow?: string; mine: boolean }) {
   const [open, setOpen] = useState(false);
+  const [usersOpen, setUsersOpen] = useState(false);
   const model = [row.device_brand, row.device_model].filter(Boolean).join(' ') || 'Unknown device';
   const name = row.device_name && row.device_name !== row.device_model ? row.device_name : model;
   const os = `${row.platform ?? ''} ${row.os_version ?? ''}`.trim();
   const users = row.users ?? [];
-  const userCount = row.user_count ?? users.length;
   const lastUser = row.full_name || row.user || 'No user';
+  // Everyone who has signed in on this device, most recent first.
+  const everyone = (users.length
+    ? users
+    : row.user
+      ? [{ user: row.user, full_name: lastUser, app_version: row.app_version, last_seen: row.last_seen, logins: row.logins }]
+      : []) as { user: string; full_name: string; app_version: string | null; last_seen: string | null; logins?: number }[];
   return (
     <Pressable onPress={() => setOpen((o) => !o)} style={({ pressed }) => [s.card, mine && s.cardMine, pressed && { opacity: 0.9 }]}>
       <View style={s.cardHead}>
@@ -276,19 +282,10 @@ function DeviceRow({ row, serverNow, mine }: { row: InstallRow; serverNow?: stri
       </View>
 
       <View style={s.cardBody}>
-        <Text style={s.usedBy}>Used by {userCount || (lastUser ? 1 : 0)}</Text>
-        {(users.length ? users : [{ user: row.user, full_name: lastUser, app_version: row.app_version, last_seen: row.last_seen, logins: row.logins }]).map((u) => (
-          <View key={u.user || 'none'} style={s.userLine}>
-            <Ionicons name="person-outline" size={14} color={COLORS.text} />
-            <Text style={s.cardUser} numberOfLines={1}>
-              {u.full_name || u.user || 'No user'}
-            </Text>
-            <Text style={s.userWhen} numberOfLines={1}>
-              {u.app_version ? `v${u.app_version} · ` : ''}
-              {ago(u.last_seen, serverNow)}
-            </Text>
-          </View>
-        ))}
+        <Pressable onPress={() => setUsersOpen(true)} style={({ pressed }) => [s.usersBtn, pressed && { opacity: 0.8 }]} accessibilityRole="button">
+          <Ionicons name="people-outline" size={15} color={COLORS.text} />
+          <Text style={s.usersBtnText}>Users ({everyone.length})</Text>
+        </Pressable>
         <View style={s.idChip}>
           <Ionicons name="finger-print-outline" size={13} color={COLORS.text} />
           <Text style={s.idText} numberOfLines={1} selectable>
@@ -323,6 +320,48 @@ function DeviceRow({ row, serverNow, mine }: { row: InstallRow; serverNow?: stri
       <View style={s.expand}>
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={COLORS.text} />
       </View>
+
+      <Modal visible={usersOpen} transparent animationType="fade" onRequestClose={() => setUsersOpen(false)}>
+        <Pressable style={s.popBackdrop} onPress={() => setUsersOpen(false)}>
+          <Pressable style={s.popCard} onPress={() => {}}>
+            <View style={s.popHead}>
+              <View style={{ flex: 1 }}>
+                <Text style={s.popTitle}>Users ({everyone.length})</Text>
+                <Text style={s.popSub} numberOfLines={1}>
+                  {name}
+                </Text>
+              </View>
+              <Pressable onPress={() => setUsersOpen(false)} hitSlop={10} accessibilityLabel="Close">
+                <Ionicons name="close" size={22} color={COLORS.text} />
+              </Pressable>
+            </View>
+            <ScrollView style={{ maxHeight: 360 }}>
+              {everyone.length === 0 ? <Text style={s.popEmpty}>No one has signed in on this device.</Text> : null}
+              {everyone.map((u) => (
+                <View key={u.user} style={s.popRow}>
+                  <View style={s.popAvatar}>
+                    <Text style={s.popAvatarText}>{(u.full_name || u.user || '?').slice(0, 1).toUpperCase()}</Text>
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={s.popName} numberOfLines={1}>
+                      {u.full_name || u.user}
+                    </Text>
+                    {u.full_name && u.full_name !== u.user ? (
+                      <Text style={s.popMeta} numberOfLines={1}>
+                        {u.user}
+                      </Text>
+                    ) : null}
+                    <Text style={s.popMeta} numberOfLines={1}>
+                      {u.app_version ? `v${u.app_version} · ` : ''}last seen {ago(u.last_seen, serverNow)}
+                      {u.logins ? ` · ${u.logins} sign-in${u.logins === 1 ? '' : 's'}` : ''}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </Pressable>
   );
 }
@@ -358,6 +397,29 @@ const s = StyleSheet.create({
   cardMeta: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: COLORS.text, marginTop: 2 },
   cardBody: { marginTop: spacing.md, gap: spacing.xs },
   userLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  usersBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+    borderColor: COLORS.fieldBorder,
+    borderRadius: borderRadius.full,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+  },
+  usersBtnText: { fontFamily: fontFamily.semiBold, fontSize: fontSize.xs, color: COLORS.text },
+  popBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
+  popCard: { width: '100%', maxWidth: 380, backgroundColor: COLORS.surface, borderRadius: 20, padding: spacing.lg },
+  popHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.md },
+  popTitle: { fontFamily: fontFamily.bold, fontSize: fontSize.lg, color: COLORS.text },
+  popSub: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: COLORS.text, marginTop: 2 },
+  popEmpty: { fontFamily: fontFamily.medium, fontSize: fontSize.sm, color: COLORS.text, paddingVertical: spacing.md },
+  popRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.fieldBorder },
+  popAvatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
+  popAvatarText: { fontFamily: fontFamily.bold, fontSize: fontSize.sm, color: COLORS.textOnPrimary },
+  popName: { fontFamily: fontFamily.semiBold, fontSize: fontSize.sm, color: COLORS.text },
+  popMeta: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: COLORS.text, marginTop: 1 },
   usedBy: { fontFamily: fontFamily.bold, fontSize: fontSize.xs, color: COLORS.text, textTransform: 'uppercase', letterSpacing: 0.5 },
   userWhen: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: COLORS.text },
   cardUser: { flex: 1, fontFamily: fontFamily.medium, fontSize: fontSize.sm, color: COLORS.text },
