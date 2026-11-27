@@ -15,6 +15,7 @@ import { ApkUpdateSection } from '@/src/updates/ApkUpdateSection';
 import { compareVersions } from '@/src/updates/releases';
 import { useApkUpdate } from '@/src/updates/UpdateProvider';
 import { APP_VERSION } from '@/src/updates/version';
+import { getInstallId, getRegisteredRowId } from '@/src/devices/install-register';
 
 /** Apps on the connected site worth showing, in order. */
 const SHOWN_APPS: [string, string][] = [
@@ -55,8 +56,12 @@ export default function Settings() {
   const site = (baseUrl ?? server ?? '').replace(/^https?:\/\//, '');
   const [siteApps, setSiteApps] = useState<{ label: string; version: string }[] | null>(null);
 
+  const [deviceId, setDeviceId] = useState<string | null>(null);
   useEffect(() => {
     serverVersions().then(setSiteApps);
+    // The row the server files this phone under (it may be an older one, matched
+    // by the hardware key), else this install's own id.
+    Promise.all([getRegisteredRowId(), getInstallId()]).then(([row, own]) => setDeviceId(row || own));
   }, []);
 
   const newestRelease = useApkUpdate().check?.latestVersion ?? null;
@@ -125,6 +130,7 @@ export default function Settings() {
         <Row label="Installed" value={`v${APP_VERSION}`} />
         <Row label="Latest" value={`v${latest}`} />
         <Row label="Code" value={codeLine} />
+        <Row label="Device ID" value={deviceId ?? '—'} />
         <ApkUpdateSection />
       </Card>
 

@@ -265,6 +265,9 @@ function DeviceRow({ row, serverNow, mine }: { row: InstallRow; serverNow?: stri
           {lastUser}
           {userCount > 1 ? ` · ${userCount} users` : ''}
         </Text>
+        <Text style={s.deviceId} numberOfLines={1} selectable>
+          ID {row.install_id}
+        </Text>
         {row.update_to ? (
           <Text style={s.updateTo} numberOfLines={2}>
             Update to {row.update_to}
@@ -295,7 +298,8 @@ function DeviceRow({ row, serverNow, mine }: { row: InstallRow; serverNow?: stri
             <Detail label="Launches" value={String(row.launches)} />
             <Detail label="First seen" value={(row.first_seen ?? '—').slice(0, 16)} />
             <Detail label="IP" value={row.ip_address || '—'} />
-            <Detail label="Install ID" value={row.install_id.slice(0, 8)} />
+            <Detail label="Device ID" value={row.install_id} />
+            <Detail label="Hardware key" value={row.keyed ? 'Yes (one row per physical device)' : 'No'} />
           </View>
         ) : null}
       </View>
@@ -316,6 +320,7 @@ function Detail({ label, value }: { label: string; value: string }) {
 }
 
 const s = StyleSheet.create({
+  deviceId: { fontFamily: fontFamily.medium, fontSize: 11, color: COLORS.text, marginTop: 2 },
   windows: { flexDirection: 'row', borderWidth: 1, borderColor: COLORS.fieldBorder, borderRadius: borderRadius.full, padding: 3 },
   window: { flex: 1, paddingVertical: spacing.sm, borderRadius: borderRadius.full, alignItems: 'center' },
   windowOn: { backgroundColor: COLORS.primary },

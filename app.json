@@ -80,13 +80,13 @@
       "translucent": true
     },
     "extra": {
-      "githubRepo": "Jimmypaps001/upande-propagation",
-      "otaBaseUrl": "https://jimmypaps001.github.io/upande-propagation/ota",
+      "githubRepo": "Jimmypaps001/Upande-propagation-Mobile",
+      "otaBaseUrl": "https://jimmypaps001.github.io/Upande-propagation-Mobile/ota",
       "runtimeSdk": 57
     },
     "updates": {
       "enabled": true,
-      "url": "https://jimmypaps001.github.io/upande-propagation/ota/android/0.1/manifest.json",
+      "url": "https://jimmypaps001.github.io/Upande-propagation-Mobile/ota/android/0.1/manifest.json",
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0
     }

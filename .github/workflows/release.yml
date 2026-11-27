@@ -384,7 +384,7 @@ jobs:
             echo
             echo "- Runtime \`${{ steps.version.outputs.runtime }}\`, versionCode \`${{ steps.version.outputs.version_code }}\`"
             if [ "${{ steps.version.outputs.release }}" = "ota" ]; then
-              echo "- Shipped as a JS update on GitHub Pages: https://jimmypaps001.github.io/upande-propagation/ota/android/${{ steps.version.outputs.runtime }}/manifest.json (no APK)"
+              echo "- Shipped as a JS update on GitHub Pages: https://jimmypaps001.github.io/Upande-propagation-Mobile/ota/android/${{ steps.version.outputs.runtime }}/manifest.json (no APK)"
             else
               echo "- APK: \`${{ steps.apk.outputs.path }}\`"
               if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
