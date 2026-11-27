@@ -276,13 +276,19 @@ function DeviceRow({ row, serverNow, mine }: { row: InstallRow; serverNow?: stri
       </View>
 
       <View style={s.cardBody}>
-        <View style={s.userLine}>
-          <Ionicons name="person-outline" size={14} color={COLORS.text} />
-          <Text style={s.cardUser} numberOfLines={1}>
-            {lastUser}
-            {userCount > 1 ? ` · ${userCount} users` : ''}
-          </Text>
-        </View>
+        <Text style={s.usedBy}>Used by {userCount || (lastUser ? 1 : 0)}</Text>
+        {(users.length ? users : [{ user: row.user, full_name: lastUser, app_version: row.app_version, last_seen: row.last_seen, logins: row.logins }]).map((u) => (
+          <View key={u.user || 'none'} style={s.userLine}>
+            <Ionicons name="person-outline" size={14} color={COLORS.text} />
+            <Text style={s.cardUser} numberOfLines={1}>
+              {u.full_name || u.user || 'No user'}
+            </Text>
+            <Text style={s.userWhen} numberOfLines={1}>
+              {u.app_version ? `v${u.app_version} · ` : ''}
+              {ago(u.last_seen, serverNow)}
+            </Text>
+          </View>
+        ))}
         <View style={s.idChip}>
           <Ionicons name="finger-print-outline" size={13} color={COLORS.text} />
           <Text style={s.idText} numberOfLines={1} selectable>
@@ -298,17 +304,6 @@ function DeviceRow({ row, serverNow, mine }: { row: InstallRow; serverNow?: stri
 
       {open ? (
         <View style={s.details}>
-          {users.map((u) => (
-            <View key={u.user} style={s.detailRow}>
-              <Text style={s.userName} numberOfLines={1}>
-                {u.full_name || u.user}
-              </Text>
-              <Text style={s.userVersion} numberOfLines={1}>
-                {u.app_version || '?'} · {ago(u.last_seen, serverNow)}
-              </Text>
-            </View>
-          ))}
-          {users.length ? <View style={s.gap} /> : null}
           <Detail label="Model" value={model} />
           <Detail label="OS" value={os || '—'} />
           {row.previous_app_version ? (
@@ -363,6 +358,8 @@ const s = StyleSheet.create({
   cardMeta: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: COLORS.text, marginTop: 2 },
   cardBody: { marginTop: spacing.md, gap: spacing.xs },
   userLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  usedBy: { fontFamily: fontFamily.bold, fontSize: fontSize.xs, color: COLORS.text, textTransform: 'uppercase', letterSpacing: 0.5 },
+  userWhen: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: COLORS.text },
   cardUser: { flex: 1, fontFamily: fontFamily.medium, fontSize: fontSize.sm, color: COLORS.text },
   idChip: {
     flexDirection: 'row',
