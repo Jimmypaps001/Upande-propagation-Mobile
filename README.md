@@ -84,5 +84,6 @@ APK. A merge advances the version one odometer step and ships it:
 A change of Expo SDK always ships as an APK. See `docs/RELEASING.md`, and `scripts/setup-signing.sh` for the keystore.
 GitHub Pages has to be enabled for the repository, serving the `gh-pages` branch.
 
-The workflows still trigger on the `mobile` branch, where this app lived before it moved to its own repository; point
-them at this repository's release branch when it is chosen.
+All of it runs for the repository's default branch (`main`): pull requests into it are checked, merges into it are
+released. **Publish OTA** (`.github/workflows/ota.yml`) re-publishes the current version's JS bundle by hand, with no
+version bump and no APK.
