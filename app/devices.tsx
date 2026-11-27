@@ -321,7 +321,7 @@ function DeviceRow({ row, serverNow, mine }: { row: InstallRow; serverNow?: stri
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={COLORS.text} />
       </View>
 
-      <Modal visible={usersOpen} transparent animationType="fade" onRequestClose={() => setUsersOpen(false)}>
+      <Modal visible={usersOpen} transparent animationType="slide" onRequestClose={() => setUsersOpen(false)}>
         <Pressable style={s.popBackdrop} onPress={() => setUsersOpen(false)}>
           <Pressable style={s.popCard} onPress={() => {}}>
             <View style={s.popHead}>
@@ -335,7 +335,7 @@ function DeviceRow({ row, serverNow, mine }: { row: InstallRow; serverNow?: stri
                 <Ionicons name="close" size={22} color={COLORS.text} />
               </Pressable>
             </View>
-            <ScrollView style={{ maxHeight: 360 }}>
+            <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingBottom: spacing.xl }}>
               {everyone.length === 0 ? <Text style={s.popEmpty}>No one has signed in on this device.</Text> : null}
               {everyone.map((u) => (
                 <View key={u.user} style={s.popRow}>
@@ -409,8 +409,16 @@ const s = StyleSheet.create({
     paddingVertical: 6,
   },
   usersBtnText: { fontFamily: fontFamily.semiBold, fontSize: fontSize.xs, color: COLORS.text },
-  popBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
-  popCard: { width: '100%', maxWidth: 380, backgroundColor: COLORS.surface, borderRadius: 20, padding: spacing.lg },
+  popBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
+  // A bottom sheet: half the screen at least, rising from the bottom edge.
+  popCard: {
+    minHeight: '50%',
+    maxHeight: '85%',
+    backgroundColor: COLORS.surface,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: spacing.lg,
+  },
   popHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.md },
   popTitle: { fontFamily: fontFamily.bold, fontSize: fontSize.lg, color: COLORS.text },
   popSub: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: COLORS.text, marginTop: 2 },
