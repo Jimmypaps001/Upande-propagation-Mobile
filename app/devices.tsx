@@ -241,17 +241,22 @@ function StatusBadge({ status, count }: { status: InstallStatus; count?: number 
 function DeviceRow({ row, serverNow, mine }: { row: InstallRow; serverNow?: string; mine: boolean }) {
   const [open, setOpen] = useState(false);
   const [usersOpen, setUsersOpen] = useState(false);
+  const [userQuery, setUserQuery] = useState('');
   const model = [row.device_brand, row.device_model].filter(Boolean).join(' ') || 'Unknown device';
   const name = row.device_name && row.device_name !== row.device_model ? row.device_name : model;
   const os = `${row.platform ?? ''} ${row.os_version ?? ''}`.trim();
   const users = row.users ?? [];
   const lastUser = row.full_name || row.user || 'No user';
-  // Everyone who has signed in on this device, most recent first.
+  // Everyone who has signed in on this device, most recent first; the pop-up's search narrows it.
   const everyone = (users.length
     ? users
     : row.user
       ? [{ user: row.user, full_name: lastUser, app_version: row.app_version, last_seen: row.last_seen, logins: row.logins }]
       : []) as { user: string; full_name: string; app_version: string | null; last_seen: string | null; logins?: number }[];
+  const q = userQuery.trim().toLowerCase();
+  const shownUsers = q
+    ? everyone.filter((u) => `${u.full_name ?? ''} ${u.user ?? ''}`.toLowerCase().includes(q))
+    : everyone;
   return (
     <Pressable onPress={() => setOpen((o) => !o)} style={({ pressed }) => [s.card, mine && s.cardMine, pressed && { opacity: 0.9 }]}>
       <View style={s.cardHead}>
@@ -321,7 +326,13 @@ function DeviceRow({ row, serverNow, mine }: { row: InstallRow; serverNow?: stri
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={COLORS.text} />
       </View>
 
-      <Modal visible={usersOpen} transparent animationType="slide" onRequestClose={() => setUsersOpen(false)}>
+      <Modal
+        visible={usersOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setUsersOpen(false)}
+        onDismiss={() => setUserQuery('')}
+      >
         <Pressable style={s.popBackdrop} onPress={() => setUsersOpen(false)}>
           <Pressable style={s.popCard} onPress={() => {}}>
             <View style={s.popHead}>
@@ -335,9 +346,27 @@ function DeviceRow({ row, serverNow, mine }: { row: InstallRow; serverNow?: stri
                 <Ionicons name="close" size={22} color={COLORS.text} />
               </Pressable>
             </View>
-            <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingBottom: spacing.xl }}>
+            <View style={s.popSearch}>
+              <Ionicons name="search" size={16} color={COLORS.text} />
+              <TextInput
+                value={userQuery}
+                onChangeText={setUserQuery}
+                placeholder="Search name or email"
+                placeholderTextColor={COLORS.placeholder}
+                style={s.popSearchInput}
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              {userQuery ? (
+                <Pressable onPress={() => setUserQuery('')} hitSlop={8} accessibilityLabel="Clear search">
+                  <Ionicons name="close-circle" size={16} color={COLORS.text} />
+                </Pressable>
+              ) : null}
+            </View>
+            <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingBottom: spacing.xl }} keyboardShouldPersistTaps="handled">
               {everyone.length === 0 ? <Text style={s.popEmpty}>No one has signed in on this device.</Text> : null}
-              {everyone.map((u) => (
+              {everyone.length > 0 && shownUsers.length === 0 ? <Text style={s.popEmpty}>No match.</Text> : null}
+              {shownUsers.map((u) => (
                 <View key={u.user} style={s.popRow}>
                   <View style={s.popAvatar}>
                     <Text style={s.popAvatarText}>{(u.full_name || u.user || '?').slice(0, 1).toUpperCase()}</Text>
@@ -422,6 +451,18 @@ const s = StyleSheet.create({
   popHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.md },
   popTitle: { fontFamily: fontFamily.bold, fontSize: fontSize.lg, color: COLORS.text },
   popSub: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: COLORS.text, marginTop: 2 },
+  popSearch: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderWidth: 1.5,
+    borderColor: COLORS.fieldBorder,
+    borderRadius: borderRadius.md,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+    minHeight: 44,
+  },
+  popSearchInput: { flex: 1, fontFamily: fontFamily.medium, fontSize: fontSize.sm, color: COLORS.text, paddingVertical: spacing.sm },
   popEmpty: { fontFamily: fontFamily.medium, fontSize: fontSize.sm, color: COLORS.text, paddingVertical: spacing.md },
   popRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.fieldBorder },
   popAvatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
