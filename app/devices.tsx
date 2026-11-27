@@ -265,7 +265,11 @@ function DeviceRow({ row, serverNow, mine }: { row: InstallRow; serverNow?: stri
           </View>
           <Text style={s.cardMeta} numberOfLines={1}>
             {row.app_version ? `v${row.app_version}` : 'v?'}
-            {os ? ` · ${os}` : ''} · {ago(row.last_seen, serverNow)}
+            {os ? ` · ${os}` : ''} · seen {ago(row.last_seen, serverNow)}
+          </Text>
+          <Text style={s.cardMeta} numberOfLines={1}>
+            Updated {(row.version_changed_at ?? row.first_seen ?? '—').slice(0, 10)}
+            {row.version_changed_at ? ` (${ago(row.version_changed_at, serverNow)})` : ''}
           </Text>
         </View>
         <StatusBadge status={row.status} />

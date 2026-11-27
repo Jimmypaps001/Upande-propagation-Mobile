@@ -130,6 +130,7 @@ export default function Settings() {
         <Row label="Installed" value={`v${APP_VERSION}`} />
         <Row label="Latest" value={`v${latest}`} />
         <Row label="Code" value={codeLine} />
+        <Row label="Last updated" value={lastUpdated()} />
         <Row label="Device ID" value={deviceId ?? '—'} />
         <ApkUpdateSection />
       </Card>
@@ -196,3 +197,11 @@ const s = StyleSheet.create({
   },
   linkText: { flex: 1, fontFamily: fontFamily.semiBold, fontSize: fontSize.md, color: colors.text },
 });
+
+/** When the code this phone runs was published: the OTA update's date, or the APK's build for embedded code. */
+function lastUpdated(): string {
+  const at = Updates.createdAt;
+  if (!at || Number.isNaN(at.getTime())) return Updates.isEmbeddedLaunch ? 'with this APK' : '—';
+  return at.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
