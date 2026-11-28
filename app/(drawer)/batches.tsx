@@ -41,12 +41,15 @@ export default function Batches() {
   const { variety: fromScan } = useLocalSearchParams<{ variety?: string }>();
 
   const [rows, setRows] = useState<BatchRow[] | null>(null);
-  const [stage, setStage] = useState<string | null>(null);
-  // The server's stage list (Propagation Stage records), ending with Completed.
-  const [stages, setStages] = useState<string[]>([]);
+  // Every stage, in the server's order: routes differ, so the phone keeps no ladder.
+  const [order, setOrder] = useState<string[]>([]);
   useEffect(() => {
-    stageOrder().then(setStages).catch(() => setStages([]));
+    stageOrder()
+      .then(setOrder)
+      .catch(() => setOrder([]));
   }, []);
+  const STAGES = useMemo(() => order.filter((st) => st !== 'Completed'), [order]);
+  const [stage, setStage] = useState<string | null>(null);
   const [variety, setVariety] = useState<string | null>(fromScan ? String(fromScan) : null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -271,7 +274,7 @@ export default function Batches() {
         contentContainerStyle={s.filters}
       >
         <Chip label="All stages" on={!stage} onPress={() => setStage(null)} />
-        {stages.filter((st) => st !== stages[stages.length - 1]).map((st) => {
+        {STAGES.map((st) => {
           const n = (rows ?? []).filter(
             (r) => r.current_stage === st && (!variety || r.variety === variety),
           ).length;
@@ -335,7 +338,7 @@ export default function Batches() {
                 style={[
                   s.barFill,
                   {
-                    width: `${pct(b, stages)}%`,
+                    width: `${pct(b)}%`,
                     backgroundColor: a.fg,
                   },
                 ]}
@@ -394,7 +397,7 @@ export default function Batches() {
           back saying so.
         </Text>
         <View style={s.filters}>
-          {stages.map((st) => (
+          {order.map((st) => (
             <Chip key={st} label={st} on={moveStage === st} onPress={() => setMoveStage(st)} />
           ))}
         </View>
@@ -464,11 +467,10 @@ export default function Batches() {
   );
 }
 
-/** How far along the server's stage list this batch is (the last entry is Completed). */
-function pct(b: BatchRow, stages: string[]): number {
-  if (!stages.length) return 0;
-  const i = stages.indexOf(b.current_stage ?? '');
-  return i < 0 ? 0 : Math.round(((i + 1) / stages.length) * 100);
+/** How far along its own route this batch is; the server works it out per route. */
+function pct(b: BatchRow): number {
+  if (typeof b.progress_pct === 'number') return b.progress_pct;
+  return b.current_stage === 'Completed' ? 100 : 0;
 }
 
 function Sheet({

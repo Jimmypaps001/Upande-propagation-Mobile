@@ -41,7 +41,8 @@ const PLAN: NavLink[] = [
   { href: '/deliveries', label: 'To the farms', icon: 'bus-outline' },
   { href: '/farm-plan', label: 'Farm plan', icon: 'home-outline' },
   { href: '/reports', label: 'Reports', icon: 'stats-chart-outline' },
-  { href: '/protocol', label: 'Protocol', icon: 'document-text-outline' },
+  { href: '/protocols', label: 'Propagation protocols', icon: 'document-text-outline' },
+  { href: '/protocol', label: 'Crop protocol', icon: 'reader-outline' },
   { href: '/motherstock', label: 'Motherstock', icon: 'git-branch-outline' },
 ];
 

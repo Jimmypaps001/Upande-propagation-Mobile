@@ -12,6 +12,7 @@
  */
 import { api } from './api';
 import { endpoint } from './api-module';
+import { withClientId } from './client-id';
 
 async function get<T>(path: string, params: Record<string, unknown> = {}): Promise<T> {
   const res = await api<{ message?: T }>({ method: 'GET', url: endpoint(path).path, params });
@@ -20,7 +21,7 @@ async function get<T>(path: string, params: Record<string, unknown> = {}): Promi
 }
 
 async function post<T>(path: string, data: Record<string, unknown> = {}): Promise<T> {
-  const res = await api<{ message?: T }>({ method: 'POST', url: endpoint(path).path, data });
+  const res = await api<{ message?: T }>({ method: 'POST', url: endpoint(path).path, data: withClientId(data) });
   if (res.message === undefined) throw new Error('The server returned nothing.');
   return res.message;
 }
