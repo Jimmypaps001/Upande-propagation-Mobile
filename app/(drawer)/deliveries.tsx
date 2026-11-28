@@ -5,6 +5,8 @@ import { useOpenMenu } from '@/src/hooks/useOpenMenu';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/src/components/Screen';
 import { Card } from '@/src/components/Card';
+import { PickerField } from '@/src/components/PickerField';
+import { dispatchTargets, varieties as listVarieties } from '@/src/services/operations-api';
 import { lightHaptic } from '@/src/services/feedback';
 import {
   deliverySchedule,
@@ -44,11 +46,12 @@ export default function DeliveriesScreen() {
   const [data, setData] = useState<DeliverySchedule | null>(null);
   const [weeks, setWeeks] = useState(13);
   const [farm, setFarm] = useState<string | null>(null);
+  const [variety, setVariety] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(
-    (nextWeeks?: number, nextFarm?: string | null) =>
+    (nextWeeks?: number, nextFarm?: string | null, nextVariety?: string | null) =>
       (async () => {
         setRefreshing(true);
         setError(null);
@@ -56,6 +59,7 @@ export default function DeliveriesScreen() {
           const res = await deliverySchedule({
             weeks: nextWeeks ?? weeks,
             farm: (nextFarm === undefined ? farm : nextFarm) ?? undefined,
+            variety: (nextVariety === undefined ? variety : nextVariety) ?? undefined,
           });
           setData(res);
         } catch (e) {
@@ -64,17 +68,13 @@ export default function DeliveriesScreen() {
           setRefreshing(false);
         }
       })(),
-    [weeks, farm],
+    [weeks, farm, variety],
   );
 
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // The farm filter offers only farms that actually have something coming, so
-  // choosing one can never produce an empty screen.
-  const farms = data?.farms ?? [];
 
   const outstanding = data?.totals?.outstanding ?? 0;
   const planned = data?.totals?.plants ?? 0;
@@ -109,35 +109,35 @@ export default function DeliveriesScreen() {
         ))}
       </View>
 
-      {farms.length > 1 ? (
-        <View style={s.chips}>
-          <TouchableOpacity
-            style={[s.chip, !farm ? s.chipOn : null]}
-            activeOpacity={0.7}
-            onPress={() => {
-              lightHaptic();
-              setFarm(null);
-              void load(undefined, null);
-            }}
-          >
-            <Text style={[s.chipText, !farm ? s.chipTextOn : null]}>Every farm</Text>
-          </TouchableOpacity>
-          {farms.map((f) => (
-            <TouchableOpacity
-              key={f}
-              style={[s.chip, farm === f ? s.chipOn : null]}
-              activeOpacity={0.7}
-              onPress={() => {
-                lightHaptic();
-                setFarm(f);
-                void load(undefined, f);
-              }}
-            >
-              <Text style={[s.chipText, farm === f ? s.chipTextOn : null]}>{f}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      ) : null}
+      {/* Link fields: the unit's company's farms and the site's varieties, from the server. */}
+      <PickerField
+        label="Farm"
+        value={farm}
+        placeholder="Every farm"
+        load={async () => [
+          { value: '', label: 'Every farm' },
+          ...((await dispatchTargets()).farms ?? []).map((f) => ({ value: f.name, label: f.farm_name ?? f.name, hint: f.company })),
+        ]}
+        onChange={(v) => {
+          lightHaptic();
+          setFarm(v || null);
+          void load(undefined, v || null);
+        }}
+      />
+      <PickerField
+        label="Variety"
+        value={variety}
+        placeholder="Every variety"
+        load={async () => [
+          { value: '', label: 'Every variety' },
+          ...(await listVarieties()).map((v) => ({ value: v.name, label: v.item_name || v.name, hint: v.item_group })),
+        ]}
+        onChange={(v) => {
+          lightHaptic();
+          setVariety(v || null);
+          void load(undefined, undefined, v || null);
+        }}
+      />
 
       {data?.reason ? (
         <Card title="Nothing to load">

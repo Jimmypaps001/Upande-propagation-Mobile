@@ -12,7 +12,7 @@ import { Pill } from '@/src/components/Pill';
 import { useToast } from '@/src/components/Toast';
 import { useOpenMenu } from '@/src/hooks/useOpenMenu';
 import { addLog, listBatches, type BatchRow } from '@/src/services/batches-api';
-import { varieties as listVarieties } from '@/src/services/operations-api';
+import { dispatchTargets, varieties as listVarieties } from '@/src/services/operations-api';
 import { fieldOptions, logActivities, newSeedlingRequest, seedlingRequests } from '@/src/services/model-api';
 import { userMessage } from '@/src/services/user-message';
 import { useUnitStore } from '@/src/stores/unitStore';
@@ -265,7 +265,15 @@ function RequestSheet({ onClose, onDone }: { onClose: () => void; onDone: () => 
     <FormSheet title="New seedling request" onClose={onClose}>
       <DateField label="Required by" value={requiredBy} onChange={setRequiredBy} />
       {priorities.length ? <ChipChoice label="Priority" value={priority} options={priorities} onChange={setPriority} /> : null}
-      <LabeledInput label="Farm" value={farm} onChangeText={setFarm} placeholder="Optional" />
+      <PickerField
+        label="Farm"
+        value={farm || null}
+        placeholder="Select farm"
+        load={async () =>
+          ((await dispatchTargets()).farms ?? []).map((f) => ({ value: f.name, label: f.farm_name ?? f.name, hint: f.company }))
+        }
+        onChange={(v) => setFarm(v)}
+      />
       <Text style={s.fieldLabel}>Items</Text>
       {items.map((it, i) => (
         <View key={i} style={s.itemRow}>
