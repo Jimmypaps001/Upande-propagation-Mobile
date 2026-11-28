@@ -4,8 +4,6 @@ import { usePathname, useRouter, type Href } from 'expo-router';
 import { DrawerContentScrollView, type DrawerContentComponentProps } from 'expo-router/drawer';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather, Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
-import { fieldOptions } from '@/src/services/model-api';
 import { lightHaptic } from '@/src/services/feedback';
 import { useAuthStore } from '@/src/stores/authStore';
 import { APP_NAME, APP_VERSION } from '@/src/updates/version';
@@ -20,39 +18,21 @@ type FeatherName = ComponentProps<typeof Feather>['name'];
  */
 type NavLink = { href: Href; label: string; icon: IconName; image?: ImageSourcePropType; feather?: FeatherName };
 
+/**
+ * The unit's work and nothing else: take a delivery in, scan a batch, find a
+ * batch. Everything done to a batch -- counts, losses, refills, observations,
+ * moves, dispatch -- is done from the batch itself.
+ */
 const WORK: NavLink[] = [
   // Frappe desk's home: the thin-stroke house (Lucide, which Feather is the source of).
   { href: '/', label: 'Home', icon: 'home-outline', feather: 'home' },
-  { href: '/record', label: 'Record', icon: 'create-outline' },
-  { href: '/arrival', label: 'Arrivals', icon: 'cube-outline' },
-];
-
-/** Batches on the bench: a different chain, and a different server app. */
-const BENCH: NavLink[] = [
-  { href: '/unit', label: 'Unit', icon: 'business-outline' },
+  { href: '/arrival', label: 'Receive', icon: 'cube-outline' },
+  { href: '/scan', label: 'Scan a batch', icon: 'qr-code-outline' },
   { href: '/batches', label: 'Batches', icon: 'layers-outline' },
-  { href: '/propagation', label: 'Propagation', icon: 'leaf-outline' },
-  { href: '/scan', label: 'Scan a label', icon: 'qr-code-outline' },
-];
-
-/** What the unit is working to, as opposed to what it is doing today. */
-const PLAN: NavLink[] = [
-  { href: '/plans', label: 'Plans', icon: 'calendar-outline' },
-  { href: '/deliveries', label: 'To the farms', icon: 'bus-outline' },
-  { href: '/farm-plan', label: 'Farm plan', icon: 'home-outline' },
-  { href: '/reports', label: 'Reports', icon: 'stats-chart-outline' },
-  { href: '/protocols', label: 'Propagation protocols', icon: 'document-text-outline' },
-  { href: '/protocol', label: 'Crop protocol', icon: 'reader-outline' },
-  { href: '/motherstock', label: 'Motherstock', icon: 'git-branch-outline' },
 ];
 
 export function Sidebar(props: DrawerContentComponentProps) {
   const insets = useSafeAreaInsets();
-  // The events the server's Propagation Actual accepts; none on a site without plans.
-  const [events, setEvents] = useState<string[]>([]);
-  useEffect(() => {
-    fieldOptions('Summer Flower Propagation Actual', 'event').then(setEvents).catch(() => setEvents([]));
-  }, []);
   const server = useAuthStore((s) => s.baseUrl ?? s.server);
   const router = useRouter();
   const path = usePathname();
@@ -108,48 +88,6 @@ export function Sidebar(props: DrawerContentComponentProps) {
               label={l.label}
               active={isActive(path, String(l.href))}
               onPress={() => go(l.href)}
-            />
-          ))}
-        </View>
-
-        <Text style={s.groupLabel}>On the bench</Text>
-        <View style={s.group}>
-          {BENCH.map((l) => (
-            <Row
-              key={String(l.href)}
-              icon={l.icon}
-              image={l.image}
-              feather={l.feather}
-              label={l.label}
-              active={isActive(path, String(l.href))}
-              onPress={() => go(l.href)}
-            />
-          ))}
-        </View>
-
-        <Text style={s.groupLabel}>The plan</Text>
-        <View style={s.group}>
-          {PLAN.map((l) => (
-            <Row
-              key={String(l.href)}
-              icon={l.icon}
-              image={l.image}
-              feather={l.feather}
-              label={l.label}
-              active={isActive(path, String(l.href))}
-              onPress={() => go(l.href)}
-            />
-          ))}
-        </View>
-
-        {events.length ? <Text style={s.groupLabel}>Record something</Text> : null}
-        <View style={s.group}>
-          {events.map((ev) => (
-            <Row
-              key={ev}
-              icon="create-outline"
-              label={ev}
-              onPress={() => go({ pathname: '/record/[event]', params: { event: ev } })}
             />
           ))}
         </View>

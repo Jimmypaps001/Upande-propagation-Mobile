@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useNavigation } from 'expo-router';
+import { useNavigation, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -24,9 +24,17 @@ const DARK_A = '#171717';
 const DARK_B = '#1C1917';
 const DARK_LOSS_ACTIVE = '#3B0A0A';
 
+const DO: { label: string; hint: string; icon: React.ComponentProps<typeof Ionicons>['name']; href: Href }[] = [
+  { label: 'Receive', hint: 'A delivery at the gate', icon: 'cube-outline', href: '/arrival' },
+  { label: 'Scan a batch', hint: 'Count, losses, move, dispatch', icon: 'qr-code-outline', href: '/scan' },
+  { label: 'Observation', hint: 'Scan, then say what you saw', icon: 'eye-outline', href: { pathname: '/scan', params: { then: 'observe' } } },
+  { label: 'Batches', hint: 'Everything on the bench', icon: 'layers-outline', href: '/batches' },
+];
+
 export default function Home() {
   const insets = useSafeAreaInsets();
   const drawer = useNavigation<{ openDrawer: () => void }>();
+  const router = useRouter();
   const unit = useUnitStore((s) => s.unit);
   const fullName = useAuthStore((s) => s.fullName);
   const email = useAuthStore((s) => s.email);
@@ -116,6 +124,23 @@ export default function Home() {
               {online ? 'Live' : 'Offline'}
             </Text>
           </View>
+        </View>
+
+        {/* The day's work, first: take a delivery in, scan a batch to work on it, find a batch. */}
+        <View style={s.doGrid}>
+          {DO.map((d) => (
+            <TouchableOpacity
+              key={d.label}
+              style={s.doTile}
+              activeOpacity={0.8}
+              onPress={() => router.push(d.href)}
+              accessibilityLabel={d.label}
+            >
+              <Ionicons name={d.icon} size={28} color={colors.textOnPrimary} />
+              <Text style={s.doLabel}>{d.label}</Text>
+              <Text style={s.doHint}>{d.hint}</Text>
+            </TouchableOpacity>
+          ))}
         </View>
 
         {error ? (
@@ -249,6 +274,18 @@ function formatToday(): string {
 }
 
 const s = StyleSheet.create({
+  doGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.lg },
+  doTile: {
+    width: '48.5%',
+    minHeight: 112,
+    padding: spacing.md,
+    borderRadius: borderRadius.lg,
+    backgroundColor: HERO_BG,
+    justifyContent: 'flex-end',
+    gap: 2,
+  },
+  doLabel: { fontFamily: fontFamily.semiBold, fontSize: fontSize.md, color: colors.textOnPrimary, marginTop: spacing.sm },
+  doHint: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: 'rgba(255,255,255,0.7)' },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
