@@ -10,6 +10,7 @@
 import { api } from './api';
 import { BATCH_MODULE, endpoint } from './api-module';
 import { storage, StorageKeys } from './storage';
+import { withClientId } from './client-id';
 
 /**
  * The unit this phone records for, attached to every call to the propagation
@@ -58,7 +59,7 @@ export async function propPost<T>(method: string, data: Record<string, unknown> 
   const res = await api<{ message?: T }>({
     method: 'POST',
     url: endpoint(`${BATCH_MODULE}.${method}`).path,
-    data: await withUnit(data),
+    data: withClientId(await withUnit(data)),
   });
   if (res.message === undefined) throw new Error('The server returned nothing.');
   return res.message;
@@ -107,6 +108,10 @@ export interface BatchRow {
   success_rate?: number;
   seedling_request?: string | null;
   expected_delivery?: ExpectedDelivery | null;
+  propagation_method?: string | null;
+  propagation_protocol?: string | null;
+  /** How far along its own route, 0-100. */
+  progress_pct?: number;
 }
 
 export interface VarietyRow {
@@ -226,18 +231,11 @@ export function diseaseLog(args: { unit?: string; batch?: string } = {}): Promis
   return get<DiseaseLogRow[]>('disease_log', params);
 }
 
-export const ACTIVITIES = [
-  'Cutting',
-  'Sticking',
-  'Germination Count',
-  'Nursery Count',
-  'Hardening Count',
-  'Dispatch Count',
-  'Mortality Count',
-  'Disease / Scouting',
-] as const;
-
-export type Activity = (typeof ACTIVITIES)[number];
+/**
+ * An activity on a Daily Propagation Log. The list is the server's -- each
+ * batch's route says which apply -- so the phone keeps none of its own.
+ */
+export type Activity = string;
 export const SCOUTING: Activity = 'Disease / Scouting';
 
 export interface LogInput {

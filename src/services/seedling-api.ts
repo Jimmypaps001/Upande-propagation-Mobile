@@ -6,44 +6,18 @@ import { api } from './api';
  */
 const LEGACY = '/api/method/upande_propagation.mobile.legacy';
 
-export const PROPAGATION_STAGES = [
-  'Cutting',
-  'Sticking',
-  'Callusing',
-  'Rooting',
-  'Nursery',
-  'Hardening',
-  'Ready for Dispatch',
-] as const;
-export type PropagationStage = (typeof PROPAGATION_STAGES)[number];
+/** Read from the server, never kept here. */
+export type PropagationStage = string;
 
-// Daily Propagation Log's own Activity Type options, so every choice saves.
-export const LOG_ACTIVITIES = [
-  'Cutting',
-  'Sticking',
-  'Germination Count',
-  'Nursery Count',
-  'Hardening Count',
-  'Dispatch Count',
-  'Mortality Count',
-  'Disease / Scouting',
-] as const;
-export type LogActivity = (typeof LOG_ACTIVITIES)[number];
+/** Read from the server, never kept here. */
+export type LogActivity = string;
 
-export const SR_STATUSES = [
-  'Draft',
-  'Submitted',
-  'In Progress',
-  'Partially Fulfilled',
-  'Fulfilled',
-  'Cancelled',
-] as const;
-export type SeedlingRequestStatus = (typeof SR_STATUSES)[number];
+/** Read from the server, never kept here. */
+export type SeedlingRequestStatus = string;
 
-export const SR_PRIORITIES = ['Low', 'Medium', 'High', 'Urgent'] as const;
-export type SeedlingRequestPriority = (typeof SR_PRIORITIES)[number];
+/** Seedling Request's own priority options, read from the server. */
+export type SeedlingRequestPriority = string;
 
-export const WEATHER_OPTIONS = ['Sunny', 'Cloudy', 'Rainy', 'Hot', 'Cold', 'Humid'] as const;
 
 export interface PropagationBatch {
   name: string;

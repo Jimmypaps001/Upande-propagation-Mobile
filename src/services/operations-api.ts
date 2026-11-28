@@ -271,7 +271,8 @@ export function createBatch(input: {
     plant_consignment: input.consignment,
     qty: input.qty ?? undefined,
     propagation_unit: input.unit ?? undefined,
-    propagation_method: input.method ?? 'Own-root Cutting',
+    // The route comes from the variety's protocol on the server; sent only when chosen.
+    propagation_method: input.method ?? undefined,
     start_date: input.startDate ?? undefined,
   });
 }

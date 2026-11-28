@@ -8,6 +8,7 @@
  */
 import { api } from './api';
 import { endpoint } from './api-module';
+import { newClientId } from './client-id';
 
 export type EventKey = 'TC Received' | 'Roots Withdrawn' | 'Plants To Farm' | 'Loss';
 
@@ -125,6 +126,7 @@ export async function recordActual(input: RecordInput): Promise<{ name: string; 
     method: 'POST',
     url: route.path,
     data: {
+      client_id: newClientId(),
       propagation_plan: input.plan,
       event: input.event,
       actual_date: input.on,

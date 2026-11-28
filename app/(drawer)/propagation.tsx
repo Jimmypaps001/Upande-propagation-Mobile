@@ -12,10 +12,9 @@ import { Pill } from '@/src/components/Pill';
 import { useToast } from '@/src/components/Toast';
 import { useGoBack } from '@/src/hooks/useGoBack';
 import { varieties as listVarieties } from '@/src/services/operations-api';
+import { fieldOptions, logActivities } from '@/src/services/model-api';
+import { useServerOptions } from '@/src/hooks/useServerOptions';
 import {
-  LOG_ACTIVITIES,
-  SR_PRIORITIES,
-  WEATHER_OPTIONS,
   type PropagationBatch,
   type SeedlingRequest,
   type SeedlingRequestItem,
@@ -229,6 +228,15 @@ function LogActivitySheet({ batch, onClose }: { batch: PropagationBatch; onClose
   const [surviving, setSurviving] = useState('');
   const [weather, setWeather] = useState<string | null>(null);
   const [observations, setObservations] = useState('');
+  // The batch's own route decides the activities; the doctype decides the weather.
+  const activities = useServerOptions(
+    async () => (await logActivities(batch.name)).map((a) => a.name),
+    `activities:${batch.name}`,
+  );
+  const weathers = useServerOptions(
+    () => fieldOptions('Daily Propagation Log', 'weather_conditions'),
+    'weather',
+  );
 
   const submit = async () => {
     if (!logDate || !activity || !qty) {
@@ -238,7 +246,7 @@ function LogActivitySheet({ batch, onClose }: { batch: PropagationBatch; onClose
     const outcome = await recordLog({
       propagation_batch: batch.name,
       log_date: logDate,
-      activity_type: activity as (typeof LOG_ACTIVITIES)[number],
+      activity_type: activity,
       qty_done_today: Number(qty),
       mortality_today: mortality ? Number(mortality) : undefined,
       surviving_qty: surviving ? Number(surviving) : undefined,
@@ -260,7 +268,7 @@ function LogActivitySheet({ batch, onClose }: { batch: PropagationBatch; onClose
       onClose={onClose}
     >
       <DateField label="Log date" value={logDate} onChange={setLogDate} maxDate={toISODate(new Date())} />
-      <ChipChoice label="Activity" value={activity} options={LOG_ACTIVITIES} onChange={setActivity} />
+      <ChipChoice label="Activity" value={activity} options={activities} onChange={setActivity} />
       <LabeledInput
         label="Qty done today"
         value={qty}
@@ -288,7 +296,7 @@ function LogActivitySheet({ batch, onClose }: { batch: PropagationBatch; onClose
           />
         </View>
       </View>
-      <ChipChoice label="Weather" value={weather} options={WEATHER_OPTIONS} onChange={setWeather} />
+      <ChipChoice label="Weather" value={weather} options={weathers} onChange={setWeather} />
       <LabeledInput
         label="Observations"
         value={observations}
@@ -311,6 +319,7 @@ function NewRequestSheet({ onClose }: { onClose: () => void }) {
   const [farm, setFarm] = useState('');
   const [reason, setReason] = useState('');
   const [items, setItems] = useState<SeedlingRequestItem[]>([{ variety: '', qty: 0 }]);
+  const priorities = useServerOptions(() => fieldOptions('Seedling Request', 'priority'), 'priority');
 
   const updateItem = (i: number, patch: Partial<SeedlingRequestItem>) =>
     setItems((arr) => arr.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
@@ -330,7 +339,7 @@ function NewRequestSheet({ onClose }: { onClose: () => void }) {
     }
     const outcome = await createRequest({
       required_by_date: requiredBy,
-      priority: priority as (typeof SR_PRIORITIES)[number],
+      priority,
       farm: farm || undefined,
       reason: reason || undefined,
       items: cleaned,
@@ -346,7 +355,7 @@ function NewRequestSheet({ onClose }: { onClose: () => void }) {
   return (
     <FormSheet title="New seedling request" onClose={onClose}>
       <DateField label="Required by" value={requiredBy} onChange={setRequiredBy} />
-      <ChipChoice label="Priority" value={priority} options={SR_PRIORITIES} onChange={setPriority} />
+      <ChipChoice label="Priority" value={priority} options={priorities} onChange={setPriority} />
       <LabeledInput label="Farm" value={farm} onChangeText={setFarm} placeholder="Optional" />
 
       <Text style={s.fieldLabel}>Items</Text>

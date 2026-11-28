@@ -24,8 +24,6 @@ const DARK_A = '#171717';
 const DARK_B = '#1C1917';
 const DARK_LOSS_ACTIVE = '#3B0A0A';
 
-const STAGES = ['Sticking', 'Callusing', 'Rooting', 'Nursery', 'Hardening', 'Ready for Dispatch'];
-
 export default function Home() {
   const insets = useSafeAreaInsets();
   const drawer = useNavigation<{ openDrawer: () => void }>();
@@ -201,18 +199,19 @@ export default function Home() {
             <View style={s.stageCard}>
               <Text style={s.stageLabel}>PLANTS BY STAGE</Text>
               <View style={s.stageGrid}>
-                {STAGES.map((st) => {
-                  const r = k.byStage.get(st);
+                {/* The stages plants are standing at now, in the server's order: no fixed ladder. */}
+                {(data?.by_stage ?? []).map((r) => {
+                  const st = r.stage;
                   return (
                     <View key={st} style={s.stageStat}>
                       <Text style={s.stageNum} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
-                        {(r?.plants ?? 0).toLocaleString()}
+                        {(r.plants ?? 0).toLocaleString()}
                       </Text>
                       <Text style={s.stageName} numberOfLines={1}>
                         {st === 'Ready for Dispatch' ? 'Ready' : st}
                       </Text>
                       <Text style={s.stageSub}>
-                        {r?.batches ?? 0} {r?.batches === 1 ? 'batch' : 'batches'}
+                        {r.batches ?? 0} {r.batches === 1 ? 'batch' : 'batches'}
                       </Text>
                     </View>
                   );

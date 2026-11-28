@@ -17,18 +17,9 @@ import {
   recordMortality,
   warehouses,
 } from '@/src/services/operations-api';
+import { stageOrder } from '@/src/services/model-api';
 import { userMessage } from '@/src/services/user-message';
 import { accentFor, borderRadius, colors, fontFamily, fontSize, spacing } from '@/src/theme';
-
-const STAGES = [
-  'Cutting',
-  'Sticking',
-  'Callusing',
-  'Rooting',
-  'Nursery',
-  'Hardening',
-  'Ready for Dispatch',
-];
 
 /**
  * What is on the bench, and the two things anyone does to it.
@@ -50,6 +41,14 @@ export default function Batches() {
   const { variety: fromScan } = useLocalSearchParams<{ variety?: string }>();
 
   const [rows, setRows] = useState<BatchRow[] | null>(null);
+  // Every stage, in the server's order: routes differ, so the phone keeps no ladder.
+  const [order, setOrder] = useState<string[]>([]);
+  useEffect(() => {
+    stageOrder()
+      .then(setOrder)
+      .catch(() => setOrder([]));
+  }, []);
+  const STAGES = useMemo(() => order.filter((st) => st !== 'Completed'), [order]);
   const [stage, setStage] = useState<string | null>(null);
   const [variety, setVariety] = useState<string | null>(fromScan ? String(fromScan) : null);
   const [error, setError] = useState<string | null>(null);
@@ -398,7 +397,7 @@ export default function Batches() {
           back saying so.
         </Text>
         <View style={s.filters}>
-          {[...STAGES, 'Completed'].map((st) => (
+          {order.map((st) => (
             <Chip key={st} label={st} on={moveStage === st} onPress={() => setMoveStage(st)} />
           ))}
         </View>
@@ -468,11 +467,10 @@ export default function Batches() {
   );
 }
 
-/** How far along the ladder this batch is, as a share of the seven rungs. */
+/** How far along its own route this batch is; the server works it out per route. */
 function pct(b: BatchRow): number {
-  const i = STAGES.indexOf(b.current_stage ?? '');
-  if (i < 0) return b.current_stage === 'Completed' ? 100 : 0;
-  return Math.round(((i + 1) / STAGES.length) * 100);
+  if (typeof b.progress_pct === 'number') return b.progress_pct;
+  return b.current_stage === 'Completed' ? 100 : 0;
 }
 
 function Sheet({

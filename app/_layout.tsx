@@ -21,6 +21,7 @@ import { preloadSounds, unloadSounds } from '@/src/services/feedback';
 import { useAuthStore } from '@/src/stores/authStore';
 import { useNetworkStore } from '@/src/stores/networkStore';
 import { useUnitStore } from '@/src/stores/unitStore';
+import { useSettingsStore } from '@/src/stores/settingsStore';
 import { UpdateProvider } from '@/src/updates/UpdateProvider';
 
 // Hold the native splash until the boot screen (same icon, plus name and
@@ -54,6 +55,12 @@ export default function RootLayout() {
 
   // Device register, as packhouse does it: on launch and on coming back to the
   // foreground, throttled inside reportInstall; only once signed in.
+  const loadSettings = useSettingsStore((s) => s.load);
+  // What Propagation Settings switches on, read once signed in.
+  useEffect(() => {
+    if (hydrated && hasSession) loadSettings();
+  }, [hydrated, hasSession, server, loadSettings]);
+
   useEffect(() => {
     if (!hydrated || !hasSession) return;
     reportInstall({ reason: 'launch', user: email });

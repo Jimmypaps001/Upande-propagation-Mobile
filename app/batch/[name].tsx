@@ -30,18 +30,21 @@ import {
   type DispatchTargets,
   type StageRung,
 } from '@/src/services/operations-api';
+import {
+  batchMaterials,
+  batchStages,
+  logActivities,
+  requestMaterials,
+  stickCuttings,
+  stickableLogs,
+  type BatchMaterials,
+  type BatchStages,
+  type LogActivity,
+  type StickableLog,
+} from '@/src/services/model-api';
+import { useSettingsStore } from '@/src/stores/settingsStore';
 import { userMessage } from '@/src/services/user-message';
 import { accentFor, borderRadius, colors, fontFamily, fontSize, spacing } from '@/src/theme';
-
-const STAGES = [
-  'Cutting',
-  'Sticking',
-  'Callusing',
-  'Rooting',
-  'Nursery',
-  'Hardening',
-  'Ready for Dispatch',
-];
 
 /**
  * One batch: where it is, what it came in on, and the three things done to it.
@@ -64,6 +67,13 @@ export default function Batch() {
   const [data, setData] = useState<BatchDetail | null>(null);
   const [acts, setActs] = useState<BatchActivities | null>(null);
   const [ladder, setLadder] = useState<StageRung[] | null>(null);
+  const [stages, setStages] = useState<BatchStages | null>(null);
+  const [kinds, setKinds] = useState<LogActivity[]>([]);
+  const [materials, setMaterials] = useState<BatchMaterials | null>(null);
+  const [stickable, setStickable] = useState<StickableLog[]>([]);
+  const [stickLog, setStickLog] = useState<string | null>(null);
+  const [stickQty, setStickQty] = useState('');
+  const allow = useSettingsStore((st) => st.settings);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -79,7 +89,7 @@ export default function Batch() {
   const [diseaseList, setDiseaseList] = useState<{ name: string; common_name: string }[]>([]);
   const [busy, setBusy] = useState(false);
 
-  const [sheet, setSheet] = useState<'move' | 'dispatch' | null>(null);
+  const [sheet, setSheet] = useState<'move' | 'dispatch' | 'stick' | null>(null);
   const [moveStage, setMoveStage] = useState<string | null>(null);
   const [moveUnit, setMoveUnit] = useState<string | null>(null);
   const [targets, setTargets] = useState<DispatchTargets | null>(null);
@@ -92,14 +102,22 @@ export default function Batch() {
       (async () => {
         try {
           setError(null);
-          const [detail, verdicts, plan] = await Promise.all([
+          const [detail, verdicts, plan, route, kindList, mats, cuts] = await Promise.all([
             batchDetail(String(name)),
             batchActivities(String(name)).catch(() => null),
             stagePlan(String(name)).catch(() => null),
+            batchStages(String(name)).catch(() => null),
+            logActivities(String(name)).catch(() => [] as LogActivity[]),
+            batchMaterials(String(name)).catch(() => null),
+            stickableLogs(String(name)).catch(() => [] as StickableLog[]),
           ]);
           setData(detail);
           setActs(verdicts);
           setLadder(plan?.ladder ?? null);
+          setStages(route);
+          setKinds(kindList);
+          setMaterials(mats);
+          setStickable(cuts);
           setSendQty((q) => q || String(Number(detail.batch.available_to_dispatch) || ''));
         } catch (e) {
           setError(userMessage(e, 'Could not load the batch.'));
@@ -144,7 +162,11 @@ export default function Batch() {
   };
 
   const b = (data?.batch ?? {}) as Record<string, unknown>;
-  const scouting = chosen === SCOUTING;
+  const kind = kinds.find((k) => k.name === chosen);
+  const scouting = chosen === SCOUTING || !!kind?.is_scouting;
+  // A refill puts plants back; nothing dies in it.
+  const refill = !!kind?.adds_plants;
+  const done = Number(b.docstatus) === 1 && str(b.current_stage) === 'Completed';
   const verdict = acts?.activities.find((a) => a.activity === chosen);
   const blocked = !!verdict && !verdict.allowed;
 
@@ -154,7 +176,9 @@ export default function Batch() {
     !busy &&
     (scouting
       ? !!disease && (toInt(affected) > 0 || !!observations.trim())
-      : toInt(qty) + toInt(mortality) > 0);
+      : refill
+        ? toInt(qty) > 0
+        : toInt(qty) + toInt(mortality) > 0);
 
   const loadUnits = useCallback(
     async (): Promise<PickerOption[]> =>
@@ -175,7 +199,7 @@ export default function Batch() {
         batch: data.batch.name,
         activity: chosen,
         qtyDone: toInt(qty),
-        mortality: toInt(mortality),
+        mortality: refill ? 0 : toInt(mortality),
         observations: observations.trim() || null,
         disease: scouting ? disease : null,
         severity: scouting ? severity : null,
@@ -257,7 +281,41 @@ export default function Batch() {
     }
   };
 
+  const doStick = async () => {
+    if (!stickLog || busy) return;
+    setBusy(true);
+    try {
+      const res = await stickCuttings({ log: stickLog, qty: toInt(stickQty) || undefined });
+      successHaptic();
+      toast.notify(`${num(res.stuck)} cuttings stuck in ${res.batch}.`, 'success', 5000);
+      setSheet(null);
+      setStickLog(null);
+      setStickQty('');
+      await load();
+    } catch (e) {
+      toast.showError(userMessage(e, 'The cuttings were not stuck.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doRequest = async () => {
+    if (!data || busy) return;
+    setBusy(true);
+    try {
+      const res = await requestMaterials(data.batch.name);
+      successHaptic();
+      toast.notify(`${res.material_request} raised for ${res.items.length} item(s).`, 'success', 5000);
+      await load();
+    } catch (e) {
+      toast.showError(userMessage(e, 'The request was not raised.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const stageTone = accentFor(str(b.current_stage));
+  const stuckFrom = stickable.find((l) => l.name === stickLog);
 
   return (
     <Screen
@@ -278,6 +336,9 @@ export default function Batch() {
               <Text style={s.sub}>
                 {str(b.propagation_unit) || '—'} · {str(b.propagation_method) || '—'}
               </Text>
+              {str(b.propagation_protocol) ? (
+                <Text style={s.sub}>Protocol {str(b.propagation_protocol)}</Text>
+              ) : null}
             </View>
             <Pill value={str(b.current_stage) || '—'} />
           </View>
@@ -301,6 +362,20 @@ export default function Batch() {
               <Ionicons name="chevron-forward" size={16} color={colors.mist} />
             </TouchableOpacity>
           ) : null}
+
+          {/* ---------------------------------------------------- the numbers */}
+          <Card title="Plants">
+            <View style={s.numbers}>
+              {Number(b.plants_wanted) ? <Figure label="Wanted" value={Number(b.plants_wanted)} /> : null}
+              {Number(b.stems_needed) ? <Figure label="Stems needed" value={Number(b.stems_needed)} /> : null}
+              <Figure label="Put in" value={Number(b.total_cuttings_actual) || Number(b.total_cuttings_planned)} />
+              {Number(b.total_refilled) ? <Figure label="Refilled" value={Number(b.total_refilled)} /> : null}
+              <Figure label="Died" value={Number(b.total_mortality)} />
+              <Figure label="Standing" value={Number(b.total_survived)} />
+              {Number(b.total_stems_cut) ? <Figure label="Stems cut" value={Number(b.total_stems_cut)} /> : null}
+              {Number(b.total_dispatched) ? <Figure label="Dispatched" value={Number(b.total_dispatched)} /> : null}
+            </View>
+          </Card>
 
           {/* ------------------------------------------------------ the ladder */}
           {ladder?.length ? (
@@ -343,10 +418,10 @@ export default function Batch() {
                   </View>
                 );
               })}
-              {acts?.protocol ? (
+              {str(b.propagation_protocol) || str(b.propagation_method) ? (
                 <Text style={s.basis}>
-                  Days from Propagation Settings; the protocol in force is {acts.protocol}
-                  {acts.route_summary ? ` (${acts.route_summary})` : ''}.
+                  Expected time per stage from{' '}
+                  {str(b.propagation_protocol) ? `protocol ${str(b.propagation_protocol)}` : `route ${str(b.propagation_method)}`}.
                 </Text>
               ) : null}
             </Card>
@@ -493,19 +568,21 @@ export default function Batch() {
               ) : !blocked ? (
                 <>
                   <LabeledInput
-                    label="Done today"
+                    label={refill ? 'Plants added' : 'Done today'}
                     value={qty}
                     onChangeText={setQty}
                     keyboardType="numeric"
                     placeholder="0"
                   />
-                  <LabeledInput
-                    label="Died today"
-                    value={mortality}
-                    onChangeText={setMortality}
-                    keyboardType="numeric"
-                    placeholder="0"
-                  />
+                  {!refill ? (
+                    <LabeledInput
+                      label="Died today"
+                      value={mortality}
+                      onChangeText={setMortality}
+                      keyboardType="numeric"
+                      placeholder="0"
+                    />
+                  ) : null}
                 </>
               ) : null}
 
@@ -534,20 +611,60 @@ export default function Batch() {
               />
             </Card>
           ) : (
-            <View style={s.actions}>
-              <Action icon="create-outline" label="Log" onPress={() => setLogging(true)} />
-              <Action
-                icon="arrow-forward-circle-outline"
-                label="Move on"
-                onPress={() => setSheet('move')}
-              />
-              <Action
-                icon="paper-plane-outline"
-                label="To the farm"
-                onPress={() => setSheet('dispatch')}
-              />
-            </View>
+            !done ? (
+              <View style={s.actions}>
+                <Action icon="create-outline" label="Log" onPress={() => setLogging(true)} />
+                {allow.app_move_batches && stages?.next.length ? (
+                  <Action
+                    icon="arrow-forward-circle-outline"
+                    label="Move on"
+                    onPress={() => setSheet('move')}
+                  />
+                ) : null}
+                {allow.app_dispatch && Number(b.available_to_dispatch) > 0 ? (
+                  <Action
+                    icon="paper-plane-outline"
+                    label="To the farm"
+                    onPress={() => setSheet('dispatch')}
+                  />
+                ) : null}
+                {allow.app_stick_cuttings && stickable.length ? (
+                  <Action icon="git-branch-outline" label="Stick cuttings" onPress={() => setSheet('stick')} />
+                ) : null}
+              </View>
+            ) : null
           )}
+
+          {/* ---------------------------------------------------- materials */}
+          {materials && (materials.rows.length || materials.requests.length) ? (
+            <Card title="Materials">
+              {materials.rows.map((m) => (
+                <View key={m.item_code} style={s.logRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.logActivity}>{m.item_name || m.item_code}</Text>
+                    <Text style={s.logNote}>
+                      {num(m.needed)} needed · {num(m.requested)} requested · {num(m.issued)} issued
+                      {m.uom ? ` ${m.uom}` : ''}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+              {materials.requests.map((r) => (
+                <Text key={r.name} style={s.basis}>
+                  {r.name} · {r.material_request_type} · {r.status || (r.docstatus ? 'Submitted' : 'Draft')}
+                </Text>
+              ))}
+              {allow.app_request_materials && materials.outstanding.length ? (
+                <Button
+                  label={`Request ${materials.outstanding.length} item(s)`}
+                  onPress={doRequest}
+                  loading={busy}
+                  iconLeft="cart-outline"
+                  style={{ marginTop: spacing.md }}
+                />
+              ) : null}
+            </Card>
+          ) : null}
 
           {data.logs?.length ? (
             <Card title={`Logs (${data.logs.length})`}>
@@ -594,7 +711,7 @@ export default function Batch() {
       {/* -------------------------------------------------------- the sheets */}
       <Sheet open={sheet === 'move'} title="Move it on" onClose={() => setSheet(null)}>
         <View style={s.chips}>
-          {[...STAGES, 'Completed'].map((st) => (
+          {(stages?.next ?? []).map((st) => (
             <TouchableOpacity
               key={st}
               style={[s.chip, moveStage === st ? s.chipOn : null]}
@@ -656,7 +773,52 @@ export default function Batch() {
         />
         <Button label="Send them" onPress={doDispatch} loading={busy} iconLeft="paper-plane-outline" />
       </Sheet>
+
+      <Sheet open={sheet === 'stick'} title="Stick these cuttings" onClose={() => setSheet(null)}>
+        <View style={s.chips}>
+          {stickable.map((l) => (
+            <TouchableOpacity
+              key={l.name}
+              style={[s.chip, stickLog === l.name ? s.chipOn : null]}
+              onPress={() => {
+                setStickLog(l.name);
+                setStickQty(String(l.qty_done_today || ''));
+              }}
+              activeOpacity={0.7}
+            >
+              <Text style={[s.chipText, stickLog === l.name ? s.chipTextOn : null]}>
+                {l.log_date} · {num(l.qty_done_today)} stems
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        {stickLog ? (
+          <LabeledInput
+            label="Cuttings stuck"
+            value={stickQty}
+            onChangeText={setStickQty}
+            keyboardType="number-pad"
+            helperText={`${num(stuckFrom?.qty_done_today ?? 0)} stems cut`}
+          />
+        ) : null}
+        <Button
+          label="Stick them"
+          onPress={doStick}
+          loading={busy}
+          disabled={!stickLog}
+          iconLeft="git-branch-outline"
+        />
+      </Sheet>
     </Screen>
+  );
+}
+
+function Figure({ label, value }: { label: string; value: number }) {
+  return (
+    <View style={s.figure}>
+      <Text style={s.figureValue}>{num(value)}</Text>
+      <Text style={s.figureLabel}>{label}</Text>
+    </View>
   );
 }
 
@@ -723,6 +885,10 @@ const toInt = (v: string): number => {
 
 const s = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.md },
+  numbers: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  figure: { minWidth: 88 },
+  figureValue: { fontFamily: fontFamily.bold, fontSize: fontSize.lg, color: colors.text },
+  figureLabel: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: colors.textSecondary },
   variety: { fontFamily: fontFamily.semiBold, fontSize: fontSize.lg, color: colors.text },
   sub: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: colors.textSecondary },
   origin: {
