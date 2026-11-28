@@ -10,10 +10,9 @@ name: Release
 #
 # Either way the bump is committed, tagged and given a GitHub Release.
 on:
+  # A merge into the repository's default branch cuts a release; the job checks
+  # github.event.repository.default_branch, so a renamed default needs no edit.
   push:
-    # The Expo app lives on `mobile`; `james` in this repo is a Frappe app
-    # that shares no history with it.
-    branches: [mobile]
     paths-ignore:
       - '**/*.md'
       - 'docs/**'
@@ -59,7 +58,9 @@ jobs:
     timeout-minutes: 45
     # The version bump commit is pushed back to this same branch; without this
     # guard it would trigger an endless release loop.
-    if: "!startsWith(github.event.head_commit.message, 'chore(release):')"
+    if: >-
+      github.ref_name == github.event.repository.default_branch &&
+      !startsWith(github.event.head_commit.message, 'chore(release):')
     steps:
       - uses: actions/checkout@v4
         with:
@@ -383,7 +384,7 @@ jobs:
             echo
             echo "- Runtime \`${{ steps.version.outputs.runtime }}\`, versionCode \`${{ steps.version.outputs.version_code }}\`"
             if [ "${{ steps.version.outputs.release }}" = "ota" ]; then
-              echo "- Shipped as a JS update on GitHub Pages: https://jimmypaps001.github.io/upande-propagation/ota/android/${{ steps.version.outputs.runtime }}/manifest.json (no APK)"
+              echo "- Shipped as a JS update on GitHub Pages: https://jimmypaps001.github.io/Upande-propagation-Mobile/ota/android/${{ steps.version.outputs.runtime }}/manifest.json (no APK)"
             else
               echo "- APK: \`${{ steps.apk.outputs.path }}\`"
               if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then

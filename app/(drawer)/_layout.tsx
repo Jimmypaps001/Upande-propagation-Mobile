@@ -32,6 +32,8 @@ export default function DrawerLayout() {
       <Drawer.Screen name="protocol" />
       <Drawer.Screen name="protocols" />
       <Drawer.Screen name="motherstock" />
+      <Drawer.Screen name="deliveries" />
+      <Drawer.Screen name="farm-plan" />
     </Drawer>
   );
 }

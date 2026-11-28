@@ -1,0 +1,63 @@
+name: Publish OTA
+
+# Re-publish the JS update for the version app.json carries now, with no version
+# bump and no APK: after GitHub Pages is first enabled, or when a release's
+# publish step failed. Every merge into the default branch already publishes one
+# through release.yml; this is the by-hand version of that one step.
+#
+# The bundle lands on the `gh-pages` branch under ota/android/<runtime>/, which
+# is where installed APKs of that runtime look (updates.url in app.json).
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Publish the JS update
+    # Only what is on the default branch goes out to phones.
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Read the version and runtime
+        id: version
+        run: |
+          echo "version=$(jq -r .expo.version app.json)" >> "$GITHUB_OUTPUT"
+          echo "runtime=$(jq -r .expo.runtimeVersion app.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Build the JS update
+        run: npm run ota:build
+
+      - name: Publish the JS update to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./ota
+          destination_dir: ota
+          # Other runtimes' bundles must survive.
+          keep_files: true
+          commit_message: 'ota: ${{ steps.version.outputs.version }} (runtime ${{ steps.version.outputs.runtime }}, republished)'
+
+      - name: Job summary
+        run: |
+          {
+            echo "### Published the JS update for \`${{ steps.version.outputs.version }}\`"
+            echo
+            echo "- Runtime \`${{ steps.version.outputs.runtime }}\`: $(jq -r .expo.updates.url app.json)"
+          } >> "$GITHUB_STEP_SUMMARY"

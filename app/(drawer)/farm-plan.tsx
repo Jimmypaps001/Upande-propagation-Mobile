@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useNavigation } from 'expo-router';
+import { useOpenMenu } from '@/src/hooks/useOpenMenu';
 import { Screen } from '@/src/components/Screen';
 import { Card } from '@/src/components/Card';
 import { PickerField } from '@/src/components/PickerField';
@@ -30,7 +30,7 @@ const HORIZONS = [
  * season and lorries arrive on Tuesdays.
  */
 export default function FarmPlanScreen() {
-  const drawer = useNavigation<{ openDrawer: () => void }>('/(drawer)');
+  const openMenu = useOpenMenu();
 
   const [farm, setFarm] = useState<string | null>(null);
   const [weeks, setWeeks] = useState(26);
@@ -81,7 +81,7 @@ export default function FarmPlanScreen() {
     <Screen
       title="Farm plan"
       leftIcon="menu"
-      onPressLeft={() => drawer.openDrawer()}
+      onPressLeft={openMenu}
       loading={data === null && !error && !!farm}
       error={error}
       onRetry={() => void load()}

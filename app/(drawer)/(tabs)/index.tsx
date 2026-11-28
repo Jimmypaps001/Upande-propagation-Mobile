@@ -208,7 +208,7 @@ export default function Home() {
                         {(r.plants ?? 0).toLocaleString()}
                       </Text>
                       <Text style={s.stageName} numberOfLines={1}>
-                        {st === 'Ready for Dispatch' ? 'Ready' : st}
+                        {st}
                       </Text>
                       <Text style={s.stageSub}>
                         {r.batches ?? 0} {r.batches === 1 ? 'batch' : 'batches'}

@@ -57,16 +57,9 @@ export function nextConsignmentCode(
 }
 
 // ------------------------------------------------------------------ arrivals
-export const FORMS = [
-  'Tissue Culture',
-  'Rooted Cuttings',
-  'Unrooted Cuttings',
-  'Roots',
-  'Plants',
-  'Seeds',
-] as const;
 
-export type ArrivalForm = (typeof FORMS)[number];
+/** One of Plant Consignment's Form options, as the server lists them (field_options). */
+export type ArrivalForm = string;
 
 export type ConsignmentStatus =
   | 'Draft'
@@ -200,7 +193,7 @@ export function newConsignment(input: {
     variety: input.variety,
     qty_received: input.qty,
     arrival_date: input.arrivalDate ?? undefined,
-    form: input.form ?? 'Tissue Culture',
+    form: input.form ?? undefined,
     warehouse: input.warehouse ?? undefined,
     rejected_warehouse: input.rejectedWarehouse ?? undefined,
     rate: input.rate ?? 0,

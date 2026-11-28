@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useGoBack } from '@/src/hooks/useGoBack';
+import { useOpenMenu } from '@/src/hooks/useOpenMenu';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/src/components/Screen';
 import { Button } from '@/src/components/Button';
@@ -38,7 +38,7 @@ const FILTERS: { label: string; status?: ConsignmentStatus }[] = [
 
 export default function Arrivals() {
   const router = useRouter();
-  const goBack = useGoBack();
+  const openMenu = useOpenMenu();
 
   const [rows, setRows] = useState<ConsignmentRow[] | null>(null);
   const [status, setStatus] = useState<ConsignmentStatus | undefined>(undefined);
@@ -79,8 +79,8 @@ export default function Arrivals() {
   return (
     <Screen
       title="Arrivals"
-      leftIcon="arrow-back"
-      onPressLeft={goBack}
+      leftIcon="menu"
+      onPressLeft={openMenu}
       loading={rows === null && !error}
       error={error}
       onRetry={() => load()}

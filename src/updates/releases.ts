@@ -24,7 +24,7 @@ import { INSTALLED_APK_VERSION } from '@/src/updates/version';
 
 export const GITHUB_REPO: string =
   (Constants.expoConfig?.extra as { githubRepo?: string } | undefined)?.githubRepo ||
-  'Jimmypaps001/upande-propagation';
+  'Jimmypaps001/Upande-propagation-Mobile';
 export const RELEASES_PAGE_URL = `https://github.com/${GITHUB_REPO}/releases`;
 
 // Up to 99 OTA releases can follow an APK within one runtime, so a short page

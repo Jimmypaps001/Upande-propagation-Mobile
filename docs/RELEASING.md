@@ -56,7 +56,7 @@ permissions, or anything in `app.json` that prebuild bakes in).
 ## OTA updates
 
 No Expo account involved. `updates.url` in `app.json` is the runtime's manifest
-on GitHub Pages (`https://jimmypaps001.github.io/upande-propagation/ota/android/<runtime>/manifest.json`);
+on GitHub Pages (`https://jimmypaps001.github.io/Upande-propagation-Mobile/ota/android/<runtime>/manifest.json`);
 `scripts/version.mjs --apply` moves it with the runtime. Stock expo-updates
 refuses a manifest without an `expo-protocol-version` response header, which
 Pages cannot send; `patches/expo-updates+58.0.23.patch` (applied by

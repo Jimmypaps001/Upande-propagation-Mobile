@@ -1,23 +1,15 @@
-import type { ComponentProps } from 'react';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useGoBack } from '@/src/hooks/useGoBack';
+import { useOpenMenu } from '@/src/hooks/useOpenMenu';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/src/components/Screen';
 import { PickerField } from '@/src/components/PickerField';
-import { EVENTS, listPlans, type EventKey, type PlanSummary } from '@/src/services/propagation-api';
+import { fieldOptions, propagationPlans, type PlanRow } from '@/src/services/model-api';
 import { useUnitStore } from '@/src/stores/unitStore';
 import { borderRadius, colors, fontFamily, fontSize, spacing } from '@/src/theme';
 
-type IconName = ComponentProps<typeof Ionicons>['name'];
 
-function iconFor(key: EventKey): IconName {
-  if (key === 'TC Received') return 'cube-outline';
-  if (key === 'Roots Withdrawn') return 'snow-outline';
-  if (key === 'Plants To Farm') return 'leaf-outline';
-  return 'alert-circle-outline';
-}
 
 /**
  * The four things this unit can report, given room to say what each one is.
@@ -25,15 +17,17 @@ function iconFor(key: EventKey): IconName {
  */
 export default function Record() {
   const router = useRouter();
-  const goBack = useGoBack();
+  const openMenu = useOpenMenu();
   const plan = useUnitStore((s) => s.plan);
   const setPlan = useUnitStore((s) => s.setPlan);
-  const [plans, setPlans] = useState<PlanSummary[] | null>(null);
+  const [plans, setPlans] = useState<PlanRow[] | null>(null);
+  const [events, setEvents] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   // The plan each entry is recorded against: the last one used, else the newest.
   useEffect(() => {
-    listPlans()
+    fieldOptions('Summer Flower Propagation Actual', 'event').then(setEvents).catch(() => setEvents([]));
+    propagationPlans()
       .then((rows) => {
         setError(null);
         setPlans(rows);
@@ -45,7 +39,7 @@ export default function Record() {
   }, []);
 
   return (
-    <Screen title="Record" leftIcon="arrow-back" onPressLeft={goBack} loading={plans === null && !error}>
+    <Screen title="Record" leftIcon="menu" onPressLeft={openMenu} loading={plans === null && !error}>
       {error ? <Text style={s.error}>{error}</Text> : null}
       {plans && plans.length === 0 ? (
         <Text style={s.none}>No propagation plans yet.</Text>
@@ -62,24 +56,18 @@ export default function Record() {
       ) : null}
 
       <View style={s.list}>
-        {EVENTS.map((e) => (
+        {events.map((ev) => (
           <TouchableOpacity
-            key={e.key}
+            key={ev}
             style={s.row}
             activeOpacity={0.7}
             disabled={!plan}
-            onPress={() => router.push({ pathname: '/record/[event]', params: { event: e.key } })}
+            onPress={() => router.push({ pathname: '/record/[event]', params: { event: ev } })}
           >
-            <View style={s.rowIcon}>
-              <Ionicons name={iconFor(e.key)} size={22} color={plan ? colors.text : colors.textMuted} />
-            </View>
             <View style={s.rowBody}>
-              <Text style={[s.rowTitle, !plan ? { color: colors.textMuted } : null]}>{e.title}</Text>
-              <Text style={s.rowCounts}>
-                Counted in {e.counts === 'units' ? 'units' : 'plants'}
-              </Text>
+              <Text style={[s.rowTitle, !plan ? { color: colors.placeholder } : null]}>{ev}</Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            <Ionicons name="chevron-forward" size={18} color={plan ? colors.text : colors.placeholder} />
           </TouchableOpacity>
         ))}
       </View>

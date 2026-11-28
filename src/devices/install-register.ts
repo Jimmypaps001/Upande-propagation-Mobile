@@ -105,7 +105,9 @@ export async function getInstallId(): Promise<string | null> {
 }
 
 function runtimeVersion(): string | null {
-  if (Updates.runtimeVersion) return Updates.runtimeVersion;
+  // Expo Go reports its own runtime ("exposdk:58.0.0"), which says nothing about
+  // this app; the register can only compare the app's runtime, so send that.
+  if (Updates.runtimeVersion && !Updates.runtimeVersion.startsWith('exposdk:')) return Updates.runtimeVersion;
   const declared = Constants.expoConfig?.runtimeVersion;
   return typeof declared === 'string' && declared ? declared : null;
 }

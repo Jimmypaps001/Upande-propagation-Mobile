@@ -7,6 +7,7 @@
  * are set up on the desk -- per crop, per route, per protocol -- and read here,
  * so a route added on the desk is on the phone the moment it is saved.
  */
+import { api } from './api';
 import { propGet, propPost } from './batches-api';
 
 // ------------------------------------------------------------------ settings
@@ -213,4 +214,45 @@ export function stickCuttings(input: { log: string; qty?: number; startDate?: st
     qty: input.qty ?? undefined,
     start_date: input.startDate ?? undefined,
   });
+}
+
+// ------------------------------------------------- stock, requests, plans
+export type ProtocolDoc = ProtocolDetail;
+
+export interface PlanRow {
+  name: string;
+  variety: string | null;
+  farm: string | null;
+  season: string | null;
+  status: string | null;
+  propagation_unit: string | null;
+}
+
+export const motherStock = () => propGet<Record<string, unknown>>('mother_stock');
+export const seedlingRequests = () => propGet<Record<string, unknown>>('seedling_requests');
+export const newSeedlingRequest = (input: {
+  requiredBy: string;
+  priority?: string;
+  farm?: string;
+  reason?: string;
+  items: { variety: string; qty: number }[];
+}) =>
+  propPost<{ name: string; status: string }>('new_seedling_request', {
+    required_by_date: input.requiredBy,
+    priority: input.priority || undefined,
+    farm: input.farm || undefined,
+    reason: input.reason || undefined,
+    items: JSON.stringify(input.items),
+  });
+export const propagationPlans = () => propGet<PlanRow[]>('propagation_plans');
+
+/** One document as the server holds it (permission-checked there). */
+export async function getDoc<T = Record<string, unknown>>(doctype: string, name: string): Promise<T> {
+  const res = await api<{ message?: T }>({
+    method: 'GET',
+    url: '/api/method/frappe.client.get',
+    params: { doctype, name },
+  });
+  if (!res.message) throw new Error('The server returned nothing.');
+  return res.message;
 }

@@ -4,7 +4,7 @@ import { showDialog } from '@/src/components/Dialog';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Updates from 'expo-updates';
-import { useGoBack } from '@/src/hooks/useGoBack';
+import { useOpenMenu } from '@/src/hooks/useOpenMenu';
 import { Screen } from '@/src/components/Screen';
 import { Button } from '@/src/components/Button';
 import { Card } from '@/src/components/Card';
@@ -15,6 +15,7 @@ import { ApkUpdateSection } from '@/src/updates/ApkUpdateSection';
 import { compareVersions } from '@/src/updates/releases';
 import { useApkUpdate } from '@/src/updates/UpdateProvider';
 import { APP_VERSION } from '@/src/updates/version';
+import { getInstallId, getRegisteredRowId } from '@/src/devices/install-register';
 
 /** Apps on the connected site worth showing, in order. */
 const SHOWN_APPS: [string, string][] = [
@@ -50,13 +51,17 @@ function initials(who: string | null): string {
 
 export default function Settings() {
   const router = useRouter();
-  const goBack = useGoBack();
+  const openMenu = useOpenMenu();
   const { email, fullName, baseUrl, server, logout } = useAuthStore();
   const site = (baseUrl ?? server ?? '').replace(/^https?:\/\//, '');
   const [siteApps, setSiteApps] = useState<{ label: string; version: string }[] | null>(null);
 
+  const [deviceId, setDeviceId] = useState<string | null>(null);
   useEffect(() => {
     serverVersions().then(setSiteApps);
+    // The row the server files this phone under (it may be an older one, matched
+    // by the hardware key), else this install's own id.
+    Promise.all([getRegisteredRowId(), getInstallId()]).then(([row, own]) => setDeviceId(row || own));
   }, []);
 
   const newestRelease = useApkUpdate().check?.latestVersion ?? null;
@@ -83,7 +88,7 @@ export default function Settings() {
     );
 
   return (
-    <Screen title="Settings" leftIcon="arrow-back" onPressLeft={goBack}>
+    <Screen title="Settings" leftIcon="menu" onPressLeft={openMenu}>
       <Card>
         <View style={s.profile}>
           <View style={s.avatar}>
@@ -125,6 +130,8 @@ export default function Settings() {
         <Row label="Installed" value={`v${APP_VERSION}`} />
         <Row label="Latest" value={`v${latest}`} />
         <Row label="Code" value={codeLine} />
+        <Row label="Last updated" value={lastUpdated()} />
+        <Row label="Device ID" value={deviceId ?? '—'} />
         <ApkUpdateSection />
       </Card>
 
@@ -190,3 +197,11 @@ const s = StyleSheet.create({
   },
   linkText: { flex: 1, fontFamily: fontFamily.semiBold, fontSize: fontSize.md, color: colors.text },
 });
+
+/** When the code this phone runs was published: the OTA update's date, or the APK's build for embedded code. */
+function lastUpdated(): string {
+  const at = Updates.createdAt;
+  if (!at || Number.isNaN(at.getTime())) return Updates.isEmbeddedLaunch ? 'with this APK' : '—';
+  return at.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+

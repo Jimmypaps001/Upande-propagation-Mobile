@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/src/components/Screen';
 import { Card } from '@/src/components/Card';
@@ -205,7 +205,8 @@ function DevicesRegister() {
         ) : null}
       </Card>
 
-      <Card title={data ? `${count} ${count === 1 ? 'device' : 'devices'}` : 'Devices'}>
+      <View>
+        <Text style={s.listTitle}>{data ? `${count} ${count === 1 ? 'device' : 'devices'}` : 'Devices'}</Text>
         {error && data ? <Text style={s.errorText}>{error}</Text> : null}
         {!shown.length && !loading ? <Text style={s.empty}>No devices</Text> : null}
         {shown.map((r) => (
@@ -220,7 +221,7 @@ function DevicesRegister() {
             style={s.more}
           />
         ) : null}
-      </Card>
+      </View>
     </Screen>
   );
 }
@@ -239,67 +240,157 @@ function StatusBadge({ status, count }: { status: InstallStatus; count?: number 
 
 function DeviceRow({ row, serverNow, mine }: { row: InstallRow; serverNow?: string; mine: boolean }) {
   const [open, setOpen] = useState(false);
+  const [usersOpen, setUsersOpen] = useState(false);
+  const [userQuery, setUserQuery] = useState('');
   const model = [row.device_brand, row.device_model].filter(Boolean).join(' ') || 'Unknown device';
   const name = row.device_name && row.device_name !== row.device_model ? row.device_name : model;
   const os = `${row.platform ?? ''} ${row.os_version ?? ''}`.trim();
   const users = row.users ?? [];
-  const userCount = row.user_count ?? users.length;
   const lastUser = row.full_name || row.user || 'No user';
+  // Everyone who has signed in on this device, most recent first; the pop-up's search narrows it.
+  const everyone = (users.length
+    ? users
+    : row.user
+      ? [{ user: row.user, full_name: lastUser, app_version: row.app_version, last_seen: row.last_seen, logins: row.logins }]
+      : []) as { user: string; full_name: string; app_version: string | null; last_seen: string | null; logins?: number }[];
+  const q = userQuery.trim().toLowerCase();
+  const shownUsers = q
+    ? everyone.filter((u) => `${u.full_name ?? ''} ${u.user ?? ''}`.toLowerCase().includes(q))
+    : everyone;
   return (
-    <Pressable onPress={() => setOpen((o) => !o)} style={({ pressed }) => [s.row, pressed && { opacity: 0.8 }]}>
-      <Ionicons
-        name={row.is_physical_device ? 'phone-portrait-outline' : 'desktop-outline'}
-        size={20}
-        color={COLORS.textSecondary}
-      />
-      <View style={s.flex}>
-        <Text style={s.rowTitle} numberOfLines={1}>
-          {name}
-          {mine ? '  (this device)' : ''}
-        </Text>
-        <Text style={s.rowMeta} numberOfLines={1}>
-          {os ? `${os} · ` : ''}
-          {row.app} {row.app_version || '?'} · {ago(row.last_seen, serverNow)}
-        </Text>
-        <Text style={s.rowMeta} numberOfLines={1}>
-          {lastUser}
-          {userCount > 1 ? ` · ${userCount} users` : ''}
-        </Text>
+    <Pressable onPress={() => setOpen((o) => !o)} style={({ pressed }) => [s.card, mine && s.cardMine, pressed && { opacity: 0.9 }]}>
+      <View style={s.cardHead}>
+        <View style={s.iconCircle}>
+          <Ionicons name={row.is_physical_device ? 'phone-portrait-outline' : 'desktop-outline'} size={18} color={COLORS.textOnPrimary} />
+        </View>
+        <View style={s.flex}>
+          <View style={s.titleRow}>
+            <Text style={s.cardTitle} numberOfLines={1}>
+              {name}
+            </Text>
+            {mine ? (
+              <View style={s.mineChip}>
+                <Text style={s.mineText}>This device</Text>
+              </View>
+            ) : null}
+          </View>
+          <Text style={s.cardMeta} numberOfLines={1}>
+            {row.app_version ? `v${row.app_version}` : 'v?'}
+            {os ? ` · ${os}` : ''} · seen {ago(row.last_seen, serverNow)}
+          </Text>
+          <Text style={s.cardMeta} numberOfLines={1}>
+            Updated {(row.version_changed_at ?? row.first_seen ?? '—').slice(0, 10)}
+            {row.version_changed_at ? ` (${ago(row.version_changed_at, serverNow)})` : ''}
+          </Text>
+        </View>
+        <StatusBadge status={row.status} />
+      </View>
+
+      <View style={s.cardBody}>
+        <Pressable onPress={() => setUsersOpen(true)} style={({ pressed }) => [s.usersBtn, pressed && { opacity: 0.8 }]} accessibilityRole="button">
+          <Ionicons name="people-outline" size={15} color={COLORS.text} />
+          <Text style={s.usersBtnText}>Users ({everyone.length})</Text>
+        </Pressable>
+        <View style={s.idChip}>
+          <Ionicons name="finger-print-outline" size={13} color={COLORS.text} />
+          <Text style={s.idText} numberOfLines={1} selectable>
+            {row.install_id}
+          </Text>
+        </View>
         {row.update_to ? (
           <Text style={s.updateTo} numberOfLines={2}>
             Update to {row.update_to}
           </Text>
         ) : null}
-        {open ? (
-          <View style={s.details}>
-            {users.map((u) => (
-              <View key={u.user} style={s.detailRow}>
-                <Text style={s.userName} numberOfLines={1}>
-                  {u.full_name || u.user}
-                </Text>
-                <Text style={s.userVersion} numberOfLines={1}>
-                  {u.app_version || '?'} · {ago(u.last_seen, serverNow)}
+      </View>
+
+      {open ? (
+        <View style={s.details}>
+          <Detail label="Model" value={model} />
+          <Detail label="OS" value={os || '—'} />
+          {row.previous_app_version ? (
+            <Detail
+              label="Upgraded"
+              value={`${row.previous_app_version} → ${row.app_version} · ${ago(row.version_changed_at, serverNow)}`}
+            />
+          ) : null}
+          <Detail label="Sign-ins" value={String(row.logins)} />
+          <Detail label="Launches" value={String(row.launches)} />
+          <Detail label="First seen" value={(row.first_seen ?? '—').slice(0, 16)} />
+          <Detail label="IP" value={row.ip_address || '—'} />
+          <Detail label="Hardware key" value={row.keyed ? 'Yes' : 'No'} />
+        </View>
+      ) : null}
+
+      <View style={s.expand}>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={COLORS.text} />
+      </View>
+
+      <Modal
+        visible={usersOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setUsersOpen(false)}
+        onDismiss={() => setUserQuery('')}
+      >
+        <Pressable style={s.popBackdrop} onPress={() => setUsersOpen(false)}>
+          <Pressable style={s.popCard} onPress={() => {}}>
+            <View style={s.popHead}>
+              <View style={{ flex: 1 }}>
+                <Text style={s.popTitle}>Users ({everyone.length})</Text>
+                <Text style={s.popSub} numberOfLines={1}>
+                  {name}
                 </Text>
               </View>
-            ))}
-            {users.length ? <View style={s.gap} /> : null}
-            <Detail label="Model" value={model} />
-            <Detail label="OS" value={os || '—'} />
-            {row.previous_app_version ? (
-              <Detail
-                label="Upgraded"
-                value={`${row.previous_app_version} → ${row.app_version} · ${ago(row.version_changed_at, serverNow)}`}
+              <Pressable onPress={() => setUsersOpen(false)} hitSlop={10} accessibilityLabel="Close">
+                <Ionicons name="close" size={22} color={COLORS.text} />
+              </Pressable>
+            </View>
+            <View style={s.popSearch}>
+              <Ionicons name="search" size={16} color={COLORS.text} />
+              <TextInput
+                value={userQuery}
+                onChangeText={setUserQuery}
+                placeholder="Search name or email"
+                placeholderTextColor={COLORS.placeholder}
+                style={s.popSearchInput}
+                autoCapitalize="none"
+                autoCorrect={false}
               />
-            ) : null}
-            <Detail label="Sign-ins" value={String(row.logins)} />
-            <Detail label="Launches" value={String(row.launches)} />
-            <Detail label="First seen" value={(row.first_seen ?? '—').slice(0, 16)} />
-            <Detail label="IP" value={row.ip_address || '—'} />
-            <Detail label="Install ID" value={row.install_id.slice(0, 8)} />
-          </View>
-        ) : null}
-      </View>
-      <StatusBadge status={row.status} />
+              {userQuery ? (
+                <Pressable onPress={() => setUserQuery('')} hitSlop={8} accessibilityLabel="Clear search">
+                  <Ionicons name="close-circle" size={16} color={COLORS.text} />
+                </Pressable>
+              ) : null}
+            </View>
+            <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingBottom: spacing.xl }} keyboardShouldPersistTaps="handled">
+              {everyone.length === 0 ? <Text style={s.popEmpty}>No one has signed in on this device.</Text> : null}
+              {everyone.length > 0 && shownUsers.length === 0 ? <Text style={s.popEmpty}>No match.</Text> : null}
+              {shownUsers.map((u) => (
+                <View key={u.user} style={s.popRow}>
+                  <View style={s.popAvatar}>
+                    <Text style={s.popAvatarText}>{(u.full_name || u.user || '?').slice(0, 1).toUpperCase()}</Text>
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={s.popName} numberOfLines={1}>
+                      {u.full_name || u.user}
+                    </Text>
+                    {u.full_name && u.full_name !== u.user ? (
+                      <Text style={s.popMeta} numberOfLines={1}>
+                        {u.user}
+                      </Text>
+                    ) : null}
+                    <Text style={s.popMeta} numberOfLines={1}>
+                      {u.app_version ? `v${u.app_version} · ` : ''}last seen {ago(u.last_seen, serverNow)}
+                      {u.logins ? ` · ${u.logins} sign-in${u.logins === 1 ? '' : 's'}` : ''}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </Pressable>
   );
 }
@@ -316,6 +407,85 @@ function Detail({ label, value }: { label: string; value: string }) {
 }
 
 const s = StyleSheet.create({
+  listTitle: { fontFamily: fontFamily.bold, fontSize: fontSize.sm, color: COLORS.text, marginTop: spacing.lg, marginBottom: spacing.sm },
+  card: {
+    borderWidth: 1,
+    borderColor: COLORS.fieldBorder,
+    borderRadius: 16,
+    backgroundColor: COLORS.surface,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  cardMine: { borderColor: COLORS.primary, borderWidth: 1.5 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  iconCircle: { width: 38, height: 38, borderRadius: 19, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  cardTitle: { flexShrink: 1, fontFamily: fontFamily.semiBold, fontSize: fontSize.md, color: COLORS.text },
+  mineChip: { backgroundColor: COLORS.primary, borderRadius: borderRadius.full, paddingHorizontal: 8, paddingVertical: 1 },
+  mineText: { fontFamily: fontFamily.semiBold, fontSize: 10, color: COLORS.textOnPrimary },
+  cardMeta: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: COLORS.text, marginTop: 2 },
+  cardBody: { marginTop: spacing.md, gap: spacing.xs },
+  userLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  usersBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+    borderColor: COLORS.fieldBorder,
+    borderRadius: borderRadius.full,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+  },
+  usersBtnText: { fontFamily: fontFamily.semiBold, fontSize: fontSize.xs, color: COLORS.text },
+  popBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
+  // A bottom sheet: half the screen at least, rising from the bottom edge.
+  popCard: {
+    minHeight: '50%',
+    maxHeight: '85%',
+    backgroundColor: COLORS.surface,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: spacing.lg,
+  },
+  popHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.md },
+  popTitle: { fontFamily: fontFamily.bold, fontSize: fontSize.lg, color: COLORS.text },
+  popSub: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: COLORS.text, marginTop: 2 },
+  popSearch: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderWidth: 1.5,
+    borderColor: COLORS.fieldBorder,
+    borderRadius: borderRadius.md,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+    minHeight: 44,
+  },
+  popSearchInput: { flex: 1, fontFamily: fontFamily.medium, fontSize: fontSize.sm, color: COLORS.text, paddingVertical: spacing.sm },
+  popEmpty: { fontFamily: fontFamily.medium, fontSize: fontSize.sm, color: COLORS.text, paddingVertical: spacing.md },
+  popRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.fieldBorder },
+  popAvatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: COLORS.primary, alignItems: 'center', justifyContent: 'center' },
+  popAvatarText: { fontFamily: fontFamily.bold, fontSize: fontSize.sm, color: COLORS.textOnPrimary },
+  popName: { fontFamily: fontFamily.semiBold, fontSize: fontSize.sm, color: COLORS.text },
+  popMeta: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: COLORS.text, marginTop: 1 },
+  usedBy: { fontFamily: fontFamily.bold, fontSize: fontSize.xs, color: COLORS.text, textTransform: 'uppercase', letterSpacing: 0.5 },
+  userWhen: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: COLORS.text },
+  cardUser: { flex: 1, fontFamily: fontFamily.medium, fontSize: fontSize.sm, color: COLORS.text },
+  idChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    borderWidth: 1,
+    borderColor: COLORS.fieldBorder,
+    borderRadius: borderRadius.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+  },
+  idText: { flexShrink: 1, fontFamily: fontFamily.medium, fontSize: 11, color: COLORS.text },
+  expand: { alignItems: 'center', marginTop: spacing.xs },
   windows: { flexDirection: 'row', borderWidth: 1, borderColor: COLORS.fieldBorder, borderRadius: borderRadius.full, padding: 3 },
   window: { flex: 1, paddingVertical: spacing.sm, borderRadius: borderRadius.full, alignItems: 'center' },
   windowOn: { backgroundColor: COLORS.primary },
@@ -359,12 +529,12 @@ const s = StyleSheet.create({
   rowTitle: { fontFamily: fontFamily.semiBold, fontSize: fontSize.sm, color: COLORS.text },
   rowMeta: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: COLORS.textMuted, marginTop: 2 },
   updateTo: { fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: COLORS.text, marginTop: 2 },
-  badge: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: borderRadius.full },
-  badgeText: { fontFamily: fontFamily.medium, fontSize: fontSize.xs },
-  details: { marginTop: spacing.sm, gap: 2 },
+  badge: { paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: borderRadius.full },
+  badgeText: { fontFamily: fontFamily.semiBold, fontSize: 11 },
+  details: { marginTop: spacing.md, paddingTop: spacing.md, gap: 4, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: COLORS.fieldBorder },
   detailRow: { flexDirection: 'row', gap: spacing.sm },
-  detailLabel: { width: 80, fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: COLORS.textMuted },
-  detailValue: { flex: 1, fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: COLORS.textSecondary },
+  detailLabel: { width: 96, fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: COLORS.text },
+  detailValue: { flex: 1, fontFamily: fontFamily.semiBold, fontSize: fontSize.xs, color: COLORS.text },
   userName: { flex: 1, fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: COLORS.text },
   userVersion: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: COLORS.textSecondary },
   empty: {
