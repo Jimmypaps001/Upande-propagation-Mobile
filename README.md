@@ -37,7 +37,7 @@ Plans and Record show nothing on a site that does not keep Summer Flower Propaga
 Needs Node 22 and Expo SDK 58. Expo Go must be the SDK 58 build.
 
 ```bash
-npm install --legacy-peer-deps   # runs patch-package (expo-updates, expo-router)
+npm install                      # runs patch-package (expo-updates, expo-router)
 npm start                        # scan the QR with Expo Go
 npm run typecheck
 npm run lint
