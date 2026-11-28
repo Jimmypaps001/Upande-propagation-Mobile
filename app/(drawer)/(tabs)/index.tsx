@@ -26,8 +26,8 @@ const DARK_LOSS_ACTIVE = '#3B0A0A';
 
 const DO: { label: string; hint: string; icon: React.ComponentProps<typeof Ionicons>['name']; href: Href }[] = [
   { label: 'Receive', hint: 'A delivery at the gate', icon: 'cube-outline', href: '/arrival' },
-  { label: 'Scan a batch', hint: 'Count, losses, move, dispatch', icon: 'qr-code-outline', href: '/scan' },
-  { label: 'Observation', hint: 'Scan, then say what you saw', icon: 'eye-outline', href: { pathname: '/scan', params: { then: 'observe' } } },
+  { label: 'Scan a batch', hint: 'See it, move it, dispatch it', icon: 'qr-code-outline', href: '/scan' },
+  { label: 'Log activity', hint: 'Scan, then count, losses, what you saw', icon: 'create-outline', href: { pathname: '/scan', params: { then: 'log' } } },
   { label: 'Batches', hint: 'Everything on the bench', icon: 'layers-outline', href: '/batches' },
 ];
 

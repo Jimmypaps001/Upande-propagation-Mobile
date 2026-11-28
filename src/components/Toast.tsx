@@ -3,7 +3,6 @@ import { Animated, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { borderRadius, colors, fontFamily, fontSize, spacing } from '@/src/theme';
-import { humanText } from '@/src/services/user-message';
 
 export type ToastTone = 'success' | 'error' | 'info';
 /** Where the toast sits: the top edge, or the middle of the screen (scan results). */
@@ -49,7 +48,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   const value = {
     showSuccess: (m: string) => show(m, 'success'),
-    showError: (m: string) => show(humanText(m) ?? 'Something went wrong. Try again.', 'error'),
+    // Shown as given: callers pass the server's own reason, and hiding it leaves nothing to act on.
+    showError: (m: string) => show((m || '').trim() || 'Something went wrong. Try again.', 'error'),
     showInfo: (m: string) => show(m, 'info'),
     notify: (m: string, tone: ToastTone, durationMs?: number, placement?: ToastPlacement) =>
       show(m, tone, durationMs, placement),

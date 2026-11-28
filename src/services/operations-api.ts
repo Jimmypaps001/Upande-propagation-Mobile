@@ -320,6 +320,8 @@ export interface ActivityVerdict {
   /** Why not. Shown on the greyed row, because a short list looks arbitrary. */
   reason: string | null;
   next_allowed_on: string | null;
+  /** The stage logging this moves the batch into, when it is ahead of where the batch is. */
+  moves_to?: string | null;
 }
 
 export interface BatchActivities {

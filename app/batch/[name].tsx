@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -43,17 +43,18 @@ import { useSettingsStore } from '@/src/stores/settingsStore';
 import { userMessage } from '@/src/services/user-message';
 import { accentFor, borderRadius, colors, fontFamily, fontSize, spacing } from '@/src/theme';
 
-type Job = 'count' | 'loss' | 'refill' | 'observe' | 'move' | 'dispatch' | 'stick' | 'materials' | 'qr';
+type Job = 'log' | 'move' | 'dispatch' | 'stick' | 'materials' | 'qr';
 type Icon = React.ComponentProps<typeof Ionicons>['name'];
 
 /**
  * One batch, as the person at the bench meets it: scan its label, see what it
- * is and where it stands, and record the work.
+ * is and where it stands, and log the work.
  *
- * Every job is a tile and every tile is one short form -- a count, the losses,
- * a refill, what was seen, a move, a dispatch. What the batch may be doing
- * today is the server's call (its route and protocol), so a tile that does not
- * apply is not shown, and a count that cannot be logged yet says why.
+ * Log activity is where everything done to the plants is written down: a count
+ * that moves them into the next stage, the ones that died, a refill, what was
+ * seen. The activities are the batch's own -- its route and protocol decide
+ * them -- and one that cannot be logged yet says why. Moving, dispatching and
+ * sticking cuttings are the other jobs, shown only when they apply.
  */
 export default function Batch() {
   const router = useRouter();
@@ -76,7 +77,8 @@ export default function Batch() {
   const opened = useRef(false);
 
   // one form's worth of input, cleared after every save
-  const [countKind, setCountKind] = useState<string | null>(null);
+  const [logKind, setLogKind] = useState<string | null>(null);
+  const [died, setDied] = useState('');
   const [qty, setQty] = useState('');
   const [note, setNote] = useState('');
   const [disease, setDisease] = useState<string | null>(null);
@@ -117,10 +119,10 @@ export default function Batch() {
           setMaterials(mats);
           setStickable(cuts);
           setSendQty((q) => q || String(Number(detail.batch.available_to_dispatch) || ''));
-          // Opened from Home's Observation: go straight to the form, once.
-          if (action === 'observe' && !opened.current) {
+          // Opened from Home's Log activity: go straight to the form, once.
+          if ((action === 'log' || action === 'observe') && !opened.current) {
             opened.current = true;
-            setJob('observe');
+            setJob('log');
           }
         } catch (e) {
           setError(userMessage(e, 'Could not load the batch.'));
@@ -134,7 +136,7 @@ export default function Batch() {
   }, [load]);
 
   useEffect(() => {
-    if (job !== 'observe' || diseaseList.length) return;
+    if (job !== 'log' || diseaseList.length) return;
     listDiseases()
       .then(setDiseaseList)
       .catch(() => setDiseaseList([]));
@@ -157,20 +159,23 @@ export default function Batch() {
   const done = str(b.current_stage) === 'Completed';
   const verdictOf = (n: string) => acts?.activities.find((a) => a.activity === n);
 
-  // The counts this batch's route takes: everything but losses, refills and scouting.
-  const counts = useMemo(
-    () =>
-      (acts?.activities ?? []).filter((a) => {
-        const k = kinds.find((x) => x.name === a.activity);
-        return !k || !(k.records_losses || k.adds_plants || k.is_scouting);
-      }),
-    [acts, kinds],
-  );
-  const lossKind = kinds.find((k) => k.records_losses)?.name ?? 'Mortality Count';
-  const refillKind = kinds.find((k) => k.adds_plants)?.name ?? null;
-  const scoutKind = kinds.find((k) => k.is_scouting)?.name ?? SCOUTING;
-  const countChosen = countKind ?? counts.find((a) => a.allowed)?.activity ?? null;
-  const countVerdict = countChosen ? verdictOf(countChosen) : undefined;
+  // What this batch can log today: its route's activities, the ones not yet
+  // allowed kept in the list with the reason, so the list never looks arbitrary.
+  const logList = acts?.activities ?? [];
+  const chosen = logKind ?? logList.find((a) => a.allowed && a.moves_to)?.activity ?? logList.find((a) => a.allowed)?.activity ?? null;
+  const chosenVerdict = chosen ? verdictOf(chosen) : undefined;
+  const chosenKind = kinds.find((k) => k.name === chosen);
+  const isLoss = !!chosenKind?.records_losses;
+  const isRefill = !!chosenKind?.adds_plants;
+  const isScout = !!chosenKind?.is_scouting || chosen === SCOUTING;
+  const canLog =
+    !!chosen &&
+    !!chosenVerdict?.allowed &&
+    (isScout
+      ? !!note.trim() || toInt(affected) > 0
+      : isLoss
+        ? toInt(died) > 0
+        : toInt(qty) > 0 || toInt(died) > 0);
 
   const clear = () => {
     setQty('');
@@ -180,7 +185,8 @@ export default function Batch() {
     setAffected('');
     setTreatment('');
     setPhoto(null);
-    setCountKind(null);
+    setLogKind(null);
+    setDied('');
   };
 
   /** Write one log, attach its photo if there is one, and come back to the batch. */
@@ -316,13 +322,16 @@ export default function Batch() {
   };
 
   // The jobs this batch can take today. A tile that does not apply is not shown.
+  const nextMove = logList.find((a) => a.allowed && a.moves_to);
   const tiles: { job: Job; icon: Icon; label: string; hint: string }[] = done
-    ? [{ job: 'observe', icon: 'eye-outline', label: 'Observation', hint: 'What you saw' }]
+    ? [{ job: 'log', icon: 'create-outline', label: 'Log activity', hint: 'What you saw' }]
     : [
-        { job: 'count', icon: 'calculator-outline', label: 'Count', hint: countChosen ?? 'Stage count' },
-        { job: 'loss', icon: 'remove-circle-outline', label: 'Losses', hint: 'Plants that died' },
-        ...(refillKind && allow.allow_refills ? [{ job: 'refill' as Job, icon: 'add-circle-outline' as Icon, label: 'Refill', hint: 'Plants put back' }] : []),
-        { job: 'observe', icon: 'eye-outline', label: 'Observation', hint: 'What you saw' },
+        {
+          job: 'log',
+          icon: 'create-outline',
+          label: 'Log activity',
+          hint: nextMove ? `${nextMove.activity} → ${nextMove.moves_to}, losses, refill…` : 'Counts, losses, refill, what you saw',
+        },
         ...(allow.app_move_batches && stages?.next.length ? [{ job: 'move' as Job, icon: 'arrow-forward-circle-outline' as Icon, label: 'Move', hint: `Next: ${stages.next[0]}` }] : []),
         ...(allow.app_dispatch && Number(b.available_to_dispatch) > 0 ? [{ job: 'dispatch' as Job, icon: 'paper-plane-outline' as Icon, label: 'Dispatch', hint: `${num(Number(b.available_to_dispatch))} ready` }] : []),
         ...(allow.app_stick_cuttings && stickable.length ? [{ job: 'stick' as Job, icon: 'git-branch-outline' as Icon, label: 'Stick cuttings', hint: `${stickable.length} cut, not stuck` }] : []),
@@ -331,8 +340,6 @@ export default function Batch() {
 
   const tone = accentFor(str(b.current_stage));
   const stuckFrom = stickable.find((l) => l.name === stickLog);
-  const lossVerdict = verdictOf(lossKind);
-  const refillVerdict = refillKind ? verdictOf(refillKind) : undefined;
 
   return (
     <Screen
@@ -475,73 +482,85 @@ export default function Batch() {
         <Button label="Print the label" onPress={printLabel} iconLeft="print-outline" variant="outline" />
       </Sheet>
 
-      <Sheet open={job === 'count'} title="Count" onClose={() => setJob(null)}>
+      <Sheet open={job === 'log'} title="Log activity" onClose={() => setJob(null)}>
+        <Text style={s.fieldLabel}>Activity</Text>
         <View style={s.chips}>
-          {counts.map((a) => (
-            <Chip key={a.activity} label={a.activity} on={a.activity === countChosen} off={!a.allowed} onPress={() => setCountKind(a.activity)} />
+          {logList.map((a) => (
+            <Chip
+              key={a.activity}
+              label={a.moves_to ? `${a.activity} → ${a.moves_to}` : a.activity}
+              on={a.activity === chosen}
+              off={!a.allowed}
+              onPress={() => setLogKind(a.activity)}
+            />
           ))}
         </View>
-        {countVerdict && !countVerdict.allowed ? (
-          <Why text={`${countVerdict.reason ?? ''}${countVerdict.next_allowed_on ? ` Next on ${countVerdict.next_allowed_on}.` : ''}`} />
-        ) : (
+        {chosenVerdict && !chosenVerdict.allowed ? (
+          <Why text={`${chosenVerdict.reason ?? ''}${chosenVerdict.next_allowed_on ? ` Next on ${chosenVerdict.next_allowed_on}.` : ''}`} />
+        ) : chosen ? (
           <>
-            <LabeledInput label="How many" value={qty} onChangeText={setQty} keyboardType="number-pad" placeholder="0" />
-            <LabeledInput label="Note" value={note} onChangeText={setNote} placeholder="Optional" />
+            {chosenVerdict?.moves_to ? (
+              <Text style={s.moveNote}>Saving this moves the batch into {chosenVerdict.moves_to}.</Text>
+            ) : null}
+            {isScout ? null : isLoss ? (
+              <LabeledInput label="Plants that died" value={died} onChangeText={setDied} keyboardType="number-pad" placeholder="0" />
+            ) : isRefill ? (
+              <LabeledInput label="Plants put back" value={qty} onChangeText={setQty} keyboardType="number-pad" placeholder="0" />
+            ) : (
+              <View style={s.pair}>
+                <View style={{ flex: 1 }}>
+                  <LabeledInput label="How many" value={qty} onChangeText={setQty} keyboardType="number-pad" placeholder="0" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <LabeledInput label="Died" value={died} onChangeText={setDied} keyboardType="number-pad" placeholder="0" />
+                </View>
+              </View>
+            )}
+            <LabeledInput
+              label={isScout ? 'What you saw' : 'Note'}
+              value={note}
+              onChangeText={setNote}
+              placeholder={isScout ? 'Health, pests, disease, the conditions' : isLoss ? 'Why they died' : 'Optional'}
+              multiline
+            />
+            {isScout ? (
+              <>
+                <Text style={s.fieldLabel}>Disease, if any</Text>
+                <View style={s.chips}>
+                  {diseaseList.map((d) => (
+                    <Chip key={d.name} label={d.common_name} on={d.name === disease} onPress={() => setDisease(d.name === disease ? null : d.name)} />
+                  ))}
+                </View>
+                {disease ? (
+                  <>
+                    <View style={s.chips}>
+                      {['Low', 'Medium', 'High'].map((v) => (
+                        <Chip key={v} label={v} on={v === severity} onPress={() => setSeverity(v)} />
+                      ))}
+                    </View>
+                    <LabeledInput label="Plants affected" value={affected} onChangeText={setAffected} keyboardType="number-pad" placeholder="0" />
+                    <LabeledInput label="Treatment" value={treatment} onChangeText={setTreatment} placeholder="What was sprayed, if anything" />
+                  </>
+                ) : null}
+              </>
+            ) : null}
+            <PhotoCapture label="Photo" hint="Optional" uri={photo} onCapture={setPhoto} onClear={() => setPhoto(null)} />
             <Button
-              label="Save the count"
+              label="Save the log"
               loading={busy}
-              disabled={!countChosen || toInt(qty) <= 0}
-              onPress={() => countChosen && write(countChosen, { qty: toInt(qty) })}
+              disabled={!canLog}
+              onPress={() =>
+                write(chosen, {
+                  qty: isLoss || isScout ? 0 : toInt(qty),
+                  died: isRefill || isScout ? 0 : toInt(died),
+                  observe: isScout,
+                })
+              }
             />
           </>
-        )}
-      </Sheet>
-
-      <Sheet open={job === 'loss'} title="Losses" onClose={() => setJob(null)}>
-        {lossVerdict && !lossVerdict.allowed ? (
-          <Why text={lossVerdict.reason ?? ''} />
         ) : (
-          <>
-            <LabeledInput label="Plants that died" value={qty} onChangeText={setQty} keyboardType="number-pad" placeholder="0" />
-            <LabeledInput label="Why" value={note} onChangeText={setNote} placeholder="Damping off, dried out, broken…" />
-            <Button label="Save the losses" loading={busy} disabled={toInt(qty) <= 0} onPress={() => write(lossKind, { died: toInt(qty) })} />
-          </>
+          <Text style={s.logNote}>Nothing can be logged on this batch.</Text>
         )}
-      </Sheet>
-
-      <Sheet open={job === 'refill'} title="Refill" onClose={() => setJob(null)}>
-        {refillVerdict && !refillVerdict.allowed ? (
-          <Why text={refillVerdict.reason ?? ''} />
-        ) : (
-          <>
-            <LabeledInput label="Plants put back" value={qty} onChangeText={setQty} keyboardType="number-pad" placeholder="0" />
-            <LabeledInput label="Note" value={note} onChangeText={setNote} placeholder="Optional" />
-            <Button label="Save the refill" loading={busy} disabled={!refillKind || toInt(qty) <= 0} onPress={() => refillKind && write(refillKind, { qty: toInt(qty) })} />
-          </>
-        )}
-      </Sheet>
-
-      <Sheet open={job === 'observe'} title="Observation" onClose={() => setJob(null)}>
-        <LabeledInput label="What you saw" value={note} onChangeText={setNote} placeholder="Health, pests, disease, the conditions" multiline />
-        <PhotoCapture label="Photo" hint="Optional" uri={photo} onCapture={setPhoto} onClear={() => setPhoto(null)} />
-        <Text style={s.fieldLabel}>Disease, if any</Text>
-        <View style={s.chips}>
-          {diseaseList.map((d) => (
-            <Chip key={d.name} label={d.common_name} on={d.name === disease} onPress={() => setDisease(d.name === disease ? null : d.name)} />
-          ))}
-        </View>
-        {disease ? (
-          <>
-            <View style={s.chips}>
-              {['Low', 'Medium', 'High'].map((v) => (
-                <Chip key={v} label={v} on={v === severity} onPress={() => setSeverity(v)} />
-              ))}
-            </View>
-            <LabeledInput label="Plants affected" value={affected} onChangeText={setAffected} keyboardType="number-pad" placeholder="0" />
-            <LabeledInput label="Treatment" value={treatment} onChangeText={setTreatment} placeholder="What was sprayed, if anything" />
-          </>
-        ) : null}
-        <Button label="Save the observation" loading={busy} disabled={!note.trim() && toInt(affected) <= 0} onPress={() => write(scoutKind, { observe: true })} />
       </Sheet>
 
       <Sheet open={job === 'move'} title="Move" onClose={() => setJob(null)}>
@@ -724,6 +743,8 @@ const s = StyleSheet.create({
   blocked: { flexDirection: 'row', gap: spacing.sm, padding: spacing.md, borderRadius: borderRadius.md, backgroundColor: colors.rootSoft, marginBottom: spacing.md },
   blockedText: { flex: 1, fontFamily: fontFamily.medium, fontSize: fontSize.sm, color: colors.root, lineHeight: 19 },
   fieldLabel: { fontFamily: fontFamily.semiBold, fontSize: fontSize.sm, color: colors.text, marginBottom: spacing.sm },
+  moveNote: { fontFamily: fontFamily.medium, fontSize: fontSize.sm, color: colors.text, marginBottom: spacing.md },
+  pair: { flexDirection: 'row', gap: spacing.sm },
   logRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
