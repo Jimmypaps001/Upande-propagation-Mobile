@@ -2,7 +2,7 @@
   "expo": {
     "name": "Upande Propagation",
     "slug": "upande-propagation",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "upandepropagation",
@@ -31,7 +31,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 200,
+      "versionCode": 201,
       "permissions": [
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ]
