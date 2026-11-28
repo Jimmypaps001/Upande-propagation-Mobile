@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useGoBack } from '@/src/hooks/useGoBack';
+import { useOpenMenu } from '@/src/hooks/useOpenMenu';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/src/components/Screen';
 import { PickerField } from '@/src/components/PickerField';
@@ -17,7 +17,7 @@ import { borderRadius, colors, fontFamily, fontSize, spacing } from '@/src/theme
  */
 export default function Record() {
   const router = useRouter();
-  const goBack = useGoBack();
+  const openMenu = useOpenMenu();
   const plan = useUnitStore((s) => s.plan);
   const setPlan = useUnitStore((s) => s.setPlan);
   const [plans, setPlans] = useState<PlanRow[] | null>(null);
@@ -39,7 +39,7 @@ export default function Record() {
   }, []);
 
   return (
-    <Screen title="Record" leftIcon="arrow-back" onPressLeft={goBack} loading={plans === null && !error}>
+    <Screen title="Record" leftIcon="menu" onPressLeft={openMenu} loading={plans === null && !error}>
       {error ? <Text style={s.error}>{error}</Text> : null}
       {plans && plans.length === 0 ? (
         <Text style={s.none}>No propagation plans yet.</Text>

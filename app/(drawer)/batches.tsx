@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useGoBack } from '@/src/hooks/useGoBack';
+import { useOpenMenu } from '@/src/hooks/useOpenMenu';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/src/components/Screen';
 import { Button } from '@/src/components/Button';
@@ -37,7 +37,7 @@ import { accentFor, borderRadius, colors, fontFamily, fontSize, spacing } from '
 export default function Batches() {
   const router = useRouter();
   const toast = useToast();
-  const goBack = useGoBack();
+  const openMenu = useOpenMenu();
   const { variety: fromScan } = useLocalSearchParams<{ variety?: string }>();
 
   const [rows, setRows] = useState<BatchRow[] | null>(null);
@@ -231,8 +231,8 @@ export default function Batches() {
   return (
     <Screen
       title={selecting ? `${chosen.length} selected` : 'Batches'}
-      leftIcon={selecting ? 'close' : 'arrow-back'}
-      onPressLeft={() => (selecting ? setPicked(new Set()) : goBack())}
+      leftIcon={selecting ? 'close' : 'menu'}
+      onPressLeft={() => (selecting ? setPicked(new Set()) : openMenu())}
       rightIcon="qr-code-outline"
       onPressRight={() => router.push('/scan')}
       loading={rows === null && !error}

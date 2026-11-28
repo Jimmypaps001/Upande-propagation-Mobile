@@ -4,7 +4,7 @@ import { showDialog } from '@/src/components/Dialog';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Updates from 'expo-updates';
-import { useGoBack } from '@/src/hooks/useGoBack';
+import { useOpenMenu } from '@/src/hooks/useOpenMenu';
 import { Screen } from '@/src/components/Screen';
 import { Button } from '@/src/components/Button';
 import { Card } from '@/src/components/Card';
@@ -51,7 +51,7 @@ function initials(who: string | null): string {
 
 export default function Settings() {
   const router = useRouter();
-  const goBack = useGoBack();
+  const openMenu = useOpenMenu();
   const { email, fullName, baseUrl, server, logout } = useAuthStore();
   const site = (baseUrl ?? server ?? '').replace(/^https?:\/\//, '');
   const [siteApps, setSiteApps] = useState<{ label: string; version: string }[] | null>(null);
@@ -88,7 +88,7 @@ export default function Settings() {
     );
 
   return (
-    <Screen title="Settings" leftIcon="arrow-back" onPressLeft={goBack}>
+    <Screen title="Settings" leftIcon="menu" onPressLeft={openMenu}>
       <Card>
         <View style={s.profile}>
           <View style={s.avatar}>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useGoBack } from '@/src/hooks/useGoBack';
+import { useOpenMenu } from '@/src/hooks/useOpenMenu';
 import { Screen } from '@/src/components/Screen';
 import { Card } from '@/src/components/Card';
 import { Pill } from '@/src/components/Pill';
@@ -30,7 +30,7 @@ type Harvest = {
 
 /** Mother blocks and the budwood cut off them, as the server keeps them. */
 export default function Motherstock() {
-  const goBack = useGoBack();
+  const openMenu = useOpenMenu();
   const [data, setData] = useState<{ blocks?: Block[]; harvests?: Harvest[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -62,8 +62,8 @@ export default function Motherstock() {
   return (
     <Screen
       title="Motherstock"
-      leftIcon="arrow-back"
-      onPressLeft={goBack}
+      leftIcon="menu"
+      onPressLeft={openMenu}
       loading={data === null && !error}
       error={error}
       onRetry={load}

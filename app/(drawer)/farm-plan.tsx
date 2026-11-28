@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useGoBack } from '@/src/hooks/useGoBack';
+import { useOpenMenu } from '@/src/hooks/useOpenMenu';
 import { Screen } from '@/src/components/Screen';
 import { Card } from '@/src/components/Card';
 import { PickerField } from '@/src/components/PickerField';
@@ -30,7 +30,7 @@ const HORIZONS = [
  * season and lorries arrive on Tuesdays.
  */
 export default function FarmPlanScreen() {
-  const goBack = useGoBack();
+  const openMenu = useOpenMenu();
 
   const [farm, setFarm] = useState<string | null>(null);
   const [weeks, setWeeks] = useState(26);
@@ -80,8 +80,8 @@ export default function FarmPlanScreen() {
   return (
     <Screen
       title="Farm plan"
-      leftIcon="arrow-back"
-      onPressLeft={goBack}
+      leftIcon="menu"
+      onPressLeft={openMenu}
       loading={data === null && !error && !!farm}
       error={error}
       onRetry={() => void load()}

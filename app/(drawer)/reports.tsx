@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useGoBack } from '@/src/hooks/useGoBack';
+import { useOpenMenu } from '@/src/hooks/useOpenMenu';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/src/components/Screen';
 import { Card } from '@/src/components/Card';
@@ -28,7 +28,7 @@ import { accentFor, borderRadius, colors, fontFamily, fontSize, spacing } from '
  */
 export default function ReportsScreen() {
   const router = useRouter();
-  const goBack = useGoBack();
+  const openMenu = useOpenMenu();
 
   const [data, setData] = useState<Reports | null>(null);
   const [from, setFrom] = useState(daysAgo(89));
@@ -70,8 +70,8 @@ export default function ReportsScreen() {
   return (
     <Screen
       title="Reports"
-      leftIcon="arrow-back"
-      onPressLeft={goBack}
+      leftIcon="menu"
+      onPressLeft={openMenu}
       loading={data === null && !error}
       error={error}
       onRetry={() => load()}

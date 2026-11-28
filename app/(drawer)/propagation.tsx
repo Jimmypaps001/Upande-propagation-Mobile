@@ -10,7 +10,7 @@ import { ChipChoice, PickerField } from '@/src/components/PickerField';
 import { KeyboardScrollView } from '@/src/components/KeyboardScrollView';
 import { Pill } from '@/src/components/Pill';
 import { useToast } from '@/src/components/Toast';
-import { useGoBack } from '@/src/hooks/useGoBack';
+import { useOpenMenu } from '@/src/hooks/useOpenMenu';
 import { addLog, listBatches, type BatchRow } from '@/src/services/batches-api';
 import { varieties as listVarieties } from '@/src/services/operations-api';
 import { fieldOptions, logActivities, newSeedlingRequest, seedlingRequests } from '@/src/services/model-api';
@@ -31,7 +31,7 @@ type RequestRow = {
 
 /** Batches with their logs, and seedling requests -- every choice from the server. */
 export default function PropagationScreen() {
-  const goBack = useGoBack();
+  const openMenu = useOpenMenu();
   const insets = useSafeAreaInsets();
   const unit = useUnitStore((s) => s.unit);
   const [view, setView] = useState<Section>('batches');
@@ -72,8 +72,8 @@ export default function PropagationScreen() {
     <View style={{ flex: 1 }}>
       <Screen
         title="Propagation"
-        leftIcon="arrow-back"
-        onPressLeft={goBack}
+        leftIcon="menu"
+        onPressLeft={openMenu}
         loading={list === null && !error}
         refreshing={refreshing}
         onRefresh={refresh}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useGoBack } from '@/src/hooks/useGoBack';
+import { useOpenMenu } from '@/src/hooks/useOpenMenu';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/src/components/Screen';
 import { Card } from '@/src/components/Card';
@@ -26,7 +26,7 @@ import { accentFor, borderRadius, colors, fontFamily, fontSize, spacing } from '
  */
 export default function Unit() {
   const router = useRouter();
-  const goBack = useGoBack();
+  const openMenu = useOpenMenu();
 
   const [units, setUnits] = useState<PropUnit[] | null>(null);
   const station = useUnitStore((s) => s.unit);
@@ -69,8 +69,8 @@ export default function Unit() {
   return (
     <Screen
       title="Unit"
-      leftIcon="arrow-back"
-      onPressLeft={goBack}
+      leftIcon="menu"
+      onPressLeft={openMenu}
       rightIcon="qr-code-outline"
       onPressRight={() => router.push('/scan')}
       loading={data === null && !error}

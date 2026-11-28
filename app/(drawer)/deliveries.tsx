@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useGoBack } from '@/src/hooks/useGoBack';
+import { useOpenMenu } from '@/src/hooks/useOpenMenu';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/src/components/Screen';
 import { Card } from '@/src/components/Card';
@@ -39,7 +39,7 @@ const HORIZONS = [
  */
 export default function DeliveriesScreen() {
   const router = useRouter();
-  const goBack = useGoBack();
+  const openMenu = useOpenMenu();
 
   const [data, setData] = useState<DeliverySchedule | null>(null);
   const [weeks, setWeeks] = useState(13);
@@ -84,8 +84,8 @@ export default function DeliveriesScreen() {
   return (
     <Screen
       title="To the farms"
-      leftIcon="arrow-back"
-      onPressLeft={goBack}
+      leftIcon="menu"
+      onPressLeft={openMenu}
       loading={data === null && !error}
       error={error}
       onRetry={() => void load()}

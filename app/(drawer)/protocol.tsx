@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useGoBack } from '@/src/hooks/useGoBack';
+import { useOpenMenu } from '@/src/hooks/useOpenMenu';
 import { Screen } from '@/src/components/Screen';
 import { Card } from '@/src/components/Card';
 import { Pill } from '@/src/components/Pill';
@@ -11,7 +11,7 @@ import { borderRadius, colors, fontFamily, fontSize, spacing } from '@/src/theme
 
 /** The propagation protocols: one per variety on its route, each stage with its weeks and loss. */
 export default function Protocols() {
-  const goBack = useGoBack();
+  const openMenu = useOpenMenu();
   const [rows, setRows] = useState<ProtocolRow[] | null>(null);
   const [open, setOpen] = useState<ProtocolDoc | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -80,7 +80,7 @@ export default function Protocols() {
   }
 
   return (
-    <Screen title="Protocols" leftIcon="arrow-back" onPressLeft={goBack} loading={rows === null && !error} error={error} onRetry={load}>
+    <Screen title="Protocols" leftIcon="menu" onPressLeft={openMenu} loading={rows === null && !error} error={error} onRetry={load}>
       {rows && rows.length === 0 ? <Text style={s.none}>No protocols yet.</Text> : null}
       {(rows ?? []).map((p) => (
         <TouchableOpacity key={p.name} style={s.row} activeOpacity={0.7} onPress={() => show(p.name)}>
@@ -89,7 +89,7 @@ export default function Protocols() {
               {p.variety_name || p.variety || p.name}
             </Text>
             <Text style={s.sub} numberOfLines={1}>
-              {[p.route, p.farm, p.total_weeks ? `${p.total_weeks} wk` : null].filter(Boolean).join(' · ')}
+              {[p.crop_type, p.route, p.farm, p.total_weeks ? `${p.total_weeks} wk` : null].filter(Boolean).join(' · ')}
             </Text>
           </View>
           {p.status ? <Pill value={p.status} /> : null}

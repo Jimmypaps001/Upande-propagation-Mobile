@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useGoBack } from '@/src/hooks/useGoBack';
+import { useOpenMenu } from '@/src/hooks/useOpenMenu';
 import { Screen } from '@/src/components/Screen';
 import { Pill } from '@/src/components/Pill';
 import { propagationPlans, type PlanRow } from '@/src/services/model-api';
@@ -12,7 +12,7 @@ import { borderRadius, colors, fontFamily, fontSize, spacing } from '@/src/theme
 /** The propagation plans the server keeps, newest first. */
 export default function Plans() {
   const router = useRouter();
-  const goBack = useGoBack();
+  const openMenu = useOpenMenu();
   const [plans, setPlans] = useState<PlanRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -41,8 +41,8 @@ export default function Plans() {
   return (
     <Screen
       title="Plans"
-      leftIcon="arrow-back"
-      onPressLeft={goBack}
+      leftIcon="menu"
+      onPressLeft={openMenu}
       loading={plans === null && !error}
       error={error}
       onRetry={load}
