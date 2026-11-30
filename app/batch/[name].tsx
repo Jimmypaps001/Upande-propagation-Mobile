@@ -11,6 +11,7 @@ import { Button } from '@/src/components/Button';
 import { LabeledInput } from '@/src/components/LabeledInput';
 import { PickerField, type PickerOption } from '@/src/components/PickerField';
 import { PhotoCapture } from '@/src/components/PhotoCapture';
+import { TypeaheadField, type TypeaheadOption } from '@/src/components/TypeaheadField';
 import { useToast } from '@/src/components/Toast';
 import { lightHaptic, successHaptic } from '@/src/services/feedback';
 import { SCOUTING, addLog, batchDetail, diseases as listDiseases, type BatchDetail } from '@/src/services/batches-api';
@@ -21,6 +22,7 @@ import {
   moveBatches,
   stagePlan,
   warehouses,
+  type ActivityVerdict,
   type BatchActivities,
   type DispatchTargets,
   type StageRung,
@@ -127,6 +129,7 @@ export default function Batch() {
           // Opened from Home's Log activity: go straight to the form, once.
           if ((action === 'log' || action === 'observe') && !opened.current) {
             opened.current = true;
+            if (action === 'observe') setLogKind(SCOUTING);
             setJob('log');
           }
         } catch (e) {
@@ -164,10 +167,29 @@ export default function Batch() {
   const done = str(b.current_stage) === 'Completed';
   const verdictOf = (n: string) => acts?.activities.find((a) => a.activity === n);
 
-  // What this batch can log today: its route's activities, the ones not yet
-  // allowed kept in the list with the reason, so the list never looks arbitrary.
-  const logList = acts?.activities ?? [];
-  const chosen = logKind ?? logList.find((a) => a.allowed && a.moves_to)?.activity ?? logList.find((a) => a.allowed)?.activity ?? null;
+  // What this batch can log today: only what its protocol allows where the
+  // batch is now. The next move first, then work in the current stage, then
+  // catch-up for earlier stages, then what goes with any stage.
+  const allActs = acts?.activities ?? [];
+  const logList = allActs.filter((a) => a.allowed);
+  const order = acts?.stages ?? [];
+  const here = order.indexOf(str(b.current_stage));
+  const rank = (a: ActivityVerdict) =>
+    a.moves_to ? 0 : !a.stage ? 3 : order.indexOf(a.stage) === here ? 1 : 2;
+  const logOptions: TypeaheadOption[] = [...logList]
+    .sort((x, y) => rank(x) - rank(y))
+    .map((a) => ({
+      value: a.activity,
+      label: a.activity,
+      hint: a.moves_to
+        ? `Moves the batch to ${a.moves_to}`
+        : a.stage
+          ? rank(a) === 1
+            ? `${a.stage} stage (now)`
+            : `${a.stage} stage (catching up)`
+          : 'Any stage',
+    }));
+  const chosen = logKind && logList.some((a) => a.activity === logKind) ? logKind : null;
   const chosenVerdict = chosen ? verdictOf(chosen) : undefined;
   const chosenKind = kinds.find((k) => k.name === chosen);
   const isLoss = !!chosenKind?.records_losses;
@@ -510,18 +532,23 @@ export default function Batch() {
       </Sheet>
 
       <Sheet open={job === 'log'} title="Log activity" onClose={() => setJob(null)}>
-        <Text style={s.fieldLabel}>Activity</Text>
-        <View style={s.chips}>
-          {logList.map((a) => (
-            <Chip
-              key={a.activity}
-              label={a.moves_to ? `${a.activity} → ${a.moves_to}` : a.activity}
-              on={a.activity === chosen}
-              off={!a.allowed}
-              onPress={() => setLogKind(a.activity)}
-            />
-          ))}
-        </View>
+        {order.length ? (
+          <View style={s.ladderLine}>
+            {order.map((st, i) => (
+              <Text key={st} style={[s.ladderStep, i === here ? s.ladderHere : i < here ? s.ladderDone : null]}>
+                {st}
+                {i < order.length - 1 ? '  →  ' : ''}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+        <TypeaheadField
+          label="Activity"
+          value={chosen}
+          options={logOptions}
+          onChange={setLogKind}
+          placeholder={logOptions.length ? 'Type an activity, e.g. losses' : 'Nothing to log on this batch now'}
+        />
         {chosenVerdict && !chosenVerdict.allowed ? (
           <Why text={`${chosenVerdict.reason ?? ''}${chosenVerdict.next_allowed_on ? ` Next on ${chosenVerdict.next_allowed_on}.` : ''}`} />
         ) : chosen ? (
@@ -773,6 +800,10 @@ const s = StyleSheet.create({
   chipText: { fontFamily: fontFamily.medium, fontSize: fontSize.sm, color: colors.primary },
   chipTextOn: { color: colors.textOnPrimary },
   chipTextOff: { color: colors.textMuted },
+  ladderLine: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: spacing.md },
+  ladderStep: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: colors.textMuted },
+  ladderDone: { color: colors.textSecondary },
+  ladderHere: { fontFamily: fontFamily.bold, color: colors.primary },
   blocked: { flexDirection: 'row', gap: spacing.sm, padding: spacing.md, borderRadius: borderRadius.md, backgroundColor: colors.rootSoft, marginBottom: spacing.md },
   blockedText: { flex: 1, fontFamily: fontFamily.medium, fontSize: fontSize.sm, color: colors.root, lineHeight: 19 },
   fieldLabel: { fontFamily: fontFamily.semiBold, fontSize: fontSize.sm, color: colors.text, marginBottom: spacing.sm },

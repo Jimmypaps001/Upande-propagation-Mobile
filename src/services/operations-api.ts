@@ -320,6 +320,8 @@ export interface ActivityVerdict {
   /** Why not. Shown on the greyed row, because a short list looks arbitrary. */
   reason: string | null;
   next_allowed_on: string | null;
+  /** The protocol stage this activity is the work of; none for losses, scouting, refills. */
+  stage?: string | null;
   /** The stage logging this moves the batch into, when it is ahead of where the batch is. */
   moves_to?: string | null;
 }
@@ -340,6 +342,8 @@ export interface BatchActivities {
   cutting_rounds: number;
   activities: ActivityVerdict[];
   allowed: string[];
+  /** The batch's protocol stages, in order. */
+  stages?: string[];
 }
 
 export function batchActivities(batch: string, on?: string): Promise<BatchActivities> {
