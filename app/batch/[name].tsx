@@ -192,6 +192,16 @@ export default function Batch() {
   const chosen = logKind && logList.some((a) => a.activity === logKind) ? logKind : null;
   const chosenVerdict = chosen ? verdictOf(chosen) : undefined;
   const chosenKind = kinds.find((k) => k.name === chosen);
+  // A count adds to what its stage already holds, never replaces it.
+  const alreadyRow =
+    chosenVerdict && !chosenVerdict.moves_to
+      ? perf?.stages.find((r) => r.stage === (chosenVerdict.stage || str(b.current_stage)))
+      : undefined;
+  // The opening stage starts at the planned number until something is counted
+  // into it, so there what was actually put in is the figure.
+  const opening = !!alreadyRow && order.indexOf(alreadyRow.stage) === 0;
+  const alreadyQty = opening ? Number(b.total_cuttings_actual) || 0 : (alreadyRow?.entered ?? 0);
+  const already = alreadyRow && alreadyQty > 0 ? { stage: alreadyRow.stage, entered: alreadyQty } : null;
   const isLoss = !!chosenKind?.records_losses;
   const isRefill = !!chosenKind?.adds_plants;
   const isScout = !!chosenKind?.is_scouting || chosen === SCOUTING;
@@ -202,7 +212,7 @@ export default function Batch() {
       ? !!note.trim() || toInt(affected) > 0
       : isLoss
         ? toInt(died) > 0
-        : toInt(qty) > 0 || toInt(died) > 0);
+        : toInt(qty) > 0);
 
   const clear = () => {
     setQty('');
@@ -561,14 +571,14 @@ export default function Batch() {
             ) : isRefill ? (
               <LabeledInput label="Plants put back" value={qty} onChangeText={setQty} keyboardType="number-pad" placeholder="0" />
             ) : (
-              <View style={s.pair}>
-                <View style={{ flex: 1 }}>
-                  <LabeledInput label="How many" value={qty} onChangeText={setQty} keyboardType="number-pad" placeholder="0" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <LabeledInput label="Died" value={died} onChangeText={setDied} keyboardType="number-pad" placeholder="0" />
-                </View>
-              </View>
+              <>
+                <LabeledInput label={countLabel(chosen)} value={qty} onChangeText={setQty} keyboardType="number-pad" placeholder="0" />
+                {already ? (
+                  <Text style={s.moveNote}>
+                    {already.entered.toLocaleString()} already in {already.stage}. This adds to them.
+                  </Text>
+                ) : null}
+              </>
             )}
             <LabeledInput
               label={isScout ? 'What you saw' : 'Note'}
@@ -606,7 +616,7 @@ export default function Batch() {
               onPress={() =>
                 write(chosen, {
                   qty: isLoss || isScout ? 0 : toInt(qty),
-                  died: isRefill || isScout ? 0 : toInt(died),
+                  died: isLoss ? toInt(died) : 0,
                   observe: isScout,
                 })
               }
@@ -697,6 +707,17 @@ function Figure({ label, value }: { label: string; value: number }) {
       <Text style={s.figureLabel}>{label}</Text>
     </View>
   );
+}
+
+/** What a count counts, in the activity's own words. */
+function countLabel(activity: string): string {
+  const a = activity.toLowerCase();
+  if (a === 'sticking') return 'Cuttings stuck';
+  if (a === 'sowing') return 'Seeds sown';
+  if (a === 'cutting') return 'Cuttings taken';
+  if (a === 'deflasking') return 'Plantlets deflasked';
+  if (a.startsWith('grafting')) return 'Plants grafted';
+  return 'How many';
 }
 
 function Chip({ label, on, off, onPress }: { label: string; on?: boolean; off?: boolean; onPress: () => void }) {
@@ -808,7 +829,6 @@ const s = StyleSheet.create({
   blockedText: { flex: 1, fontFamily: fontFamily.medium, fontSize: fontSize.sm, color: colors.root, lineHeight: 19 },
   fieldLabel: { fontFamily: fontFamily.semiBold, fontSize: fontSize.sm, color: colors.text, marginBottom: spacing.sm },
   moveNote: { fontFamily: fontFamily.medium, fontSize: fontSize.sm, color: colors.text, marginBottom: spacing.md },
-  pair: { flexDirection: 'row', gap: spacing.sm },
   logRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
