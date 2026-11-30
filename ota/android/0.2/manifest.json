@@ -1,13 +1,13 @@
 {
-  "id": "1bd99f01-e21f-406d-a135-235b0fd76413",
-  "createdAt": "2026-11-28T10:09:08.745Z",
+  "id": "d30a30ae-bfe7-419e-a8d8-910341ac0fe4",
+  "createdAt": "2026-11-30T10:32:22.760Z",
   "runtimeVersion": "0.2",
   "launchAsset": {
-    "hash": "kpsSPquf0OkeVE6Uqo8o0Sj4UkwI-QSGfbwxfM13lHg",
-    "key": "entry-9db449aca8962a48013769aad48b42e8",
+    "hash": "8a-skSQP8HS7FD8AnNEXEm2WIoyOnReCyiw_aYwhWDQ",
+    "key": "entry-62b785921835fb5ce6d038f9bdc38a77",
     "contentType": "application/javascript",
     "fileExtension": ".hbc",
-    "url": "https://jimmypaps001.github.io/Upande-propagation-Mobile/ota/android/0.2/_expo/static/js/android/entry-9db449aca8962a48013769aad48b42e8.hbc"
+    "url": "https://jimmypaps001.github.io/Upande-propagation-Mobile/ota/android/0.2/_expo/static/js/android/entry-62b785921835fb5ce6d038f9bdc38a77.hbc"
   },
   "assets": [
     {
@@ -513,7 +513,7 @@
     "expoClient": {
       "name": "Upande Propagation",
       "slug": "upande-propagation",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "orientation": "portrait",
       "icon": "./assets/images/icon.png",
       "scheme": "upandepropagation",
@@ -542,7 +542,7 @@
         },
         "predictiveBackGestureEnabled": false,
         "softwareKeyboardLayoutMode": "resize",
-        "versionCode": 202,
+        "versionCode": 203,
         "permissions": [
           "android.permission.REQUEST_INSTALL_PACKAGES",
           "android.permission.CAMERA",
@@ -613,7 +613,7 @@
       },
       "sdkVersion": "58.0.0"
     },
-    "appVersion": "0.2.2",
-    "publishedAt": "2026-11-28T10:09:08.778Z"
+    "appVersion": "0.2.3",
+    "publishedAt": "2026-11-30T10:32:22.780Z"
   }
 }
