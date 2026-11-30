@@ -1,44 +1,122 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { useOpenMenu } from '@/src/hooks/useOpenMenu';
 import { Screen } from '@/src/components/Screen';
 import { Card } from '@/src/components/Card';
-import { performance, type UnitPerformance } from '@/src/services/model-api';
+import { ChipChoice, PickerField } from '@/src/components/PickerField';
+import { DateRangeField } from '@/src/components/DateRangeField';
+import { performance, type PerformanceFilters, type SurvivalRow, type UnitPerformance } from '@/src/services/model-api';
 import { userMessage } from '@/src/services/user-message';
 import { borderRadius, colors, fontFamily, fontSize, spacing } from '@/src/theme';
 
-const PERIODS = [3, 6, 12];
+const PERIODS = ['1 month', '3 months', '6 months', '12 months', 'Dates'] as const;
+const RAISED = ['All', 'Propagation Plan', 'Seedling Request', 'Own'] as const;
+const STATES = ['All', 'Running', 'Finished'] as const;
+const SHOWS = ['Actual vs expected', 'Actual', 'Expected', 'Gap'] as const;
+const ROWS = ['All', 'Worse than protocol'] as const;
+type Show = (typeof SHOWS)[number];
+const ALL = '';
 
 /**
- * How the unit's batches actually go against their protocols: what went in
- * and is still standing, the batches running over in their current stage,
- * days and losses per stage, and survival per variety.
+ * How the unit's batches actually go against their protocols, filtered by
+ * crop, variety, route, stage, what they were raised for, running or finished,
+ * and when they started -- shown as actual, expected, both, or the gap.
  */
 export default function Dashboard() {
   const openMenu = useOpenMenu();
   const router = useRouter();
-  const [months, setMonths] = useState(6);
+  const [period, setPeriod] = useState<(typeof PERIODS)[number]>('6 months');
+  const [from, setFrom] = useState<string | null>(null);
+  const [to, setTo] = useState<string | null>(null);
+  const [crop, setCrop] = useState(ALL);
+  const [variety, setVariety] = useState(ALL);
+  const [route, setRoute] = useState(ALL);
+  const [stage, setStage] = useState(ALL);
+  const [raised, setRaised] = useState<(typeof RAISED)[number]>('All');
+  const [state, setState] = useState<(typeof STATES)[number]>('All');
+  const [show, setShow] = useState<Show>('Actual vs expected');
+  const [rowsOf, setRowsOf] = useState<(typeof ROWS)[number]>('All');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
   const [data, setData] = useState<UnitPerformance | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const filters = useMemo<PerformanceFilters>(() => {
+    const f: PerformanceFilters = {
+      crop,
+      variety,
+      route,
+      stage,
+      raised_for: raised === 'All' ? null : raised,
+      state: state === 'All' ? null : state,
+    };
+    if (period === 'Dates') {
+      f.from_date = from;
+      f.to_date = to;
+    } else f.months = parseInt(period, 10);
+    return f;
+  }, [crop, variety, route, stage, raised, state, period, from, to]);
 
   const load = useCallback(
     () =>
       (async () => {
         try {
           setError(null);
-          setData(await performance(months));
+          setLoading(true);
+          setData(await performance(filters));
         } catch (e) {
           setError(userMessage(e, 'Could not load the dashboard.'));
+        } finally {
+          setLoading(false);
         }
       })(),
-    [months],
+    [filters],
   );
 
   useEffect(() => {
+    if (period === 'Dates' && !from) return;
     load();
-  }, [load]);
+  }, [load, period, from]);
+
+  const active = [
+    period === 'Dates' && from ? `${from} – ${to ?? 'today'}` : period !== 'Dates' ? period : null,
+    crop,
+    variety,
+    route,
+    stage,
+    raised !== 'All' ? raised : null,
+    state !== 'All' ? state : null,
+    show !== 'Actual vs expected' ? show : null,
+    rowsOf !== 'All' ? rowsOf : null,
+  ].filter(Boolean) as string[];
+
+  const clear = () => {
+    setPeriod('6 months');
+    setCrop(ALL);
+    setVariety(ALL);
+    setRoute(ALL);
+    setStage(ALL);
+    setRaised('All');
+    setState('All');
+    setShow('Actual vs expected');
+    setRowsOf('All');
+  };
+
+  const worseOnly = rowsOf === 'Worse than protocol';
+  const stages = (data?.stages ?? []).filter(
+    (r) => !worseOnly || r.loss_pct > r.expected_loss_pct || (r.avg_days != null && !!r.expected_days && r.avg_days > r.expected_days),
+  );
+  const behind = (r: SurvivalRow) => r.survival_pct != null && r.expected_survival_pct != null && r.survival_pct < r.expected_survival_pct;
+  const crops = (data?.crops ?? []).filter((r) => !worseOnly || behind(r));
+  const varieties = (data?.varieties ?? []).filter((r) => !worseOnly || behind(r));
+  const opts = (list: string[] | undefined, all: string) => async () => [
+    { value: ALL, label: all },
+    ...(list ?? []).map((v) => ({ value: v, label: v })),
+  ];
 
   return (
     <Screen
@@ -55,22 +133,92 @@ export default function Dashboard() {
         setRefreshing(false);
       }}
     >
-      <View style={s.segment}>
-        {PERIODS.map((m) => (
-          <TouchableOpacity key={m} style={[s.segBtn, months === m && s.segOn]} onPress={() => setMonths(m)} activeOpacity={0.8}>
-            <Text style={[s.segText, months === m && s.segTextOn]}>{m} months</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      <Card>
+        <TouchableOpacity style={s.filterHead} onPress={() => setFiltersOpen(!filtersOpen)} activeOpacity={0.7}>
+          <Ionicons name="options-outline" size={18} color={colors.text} />
+          <Text style={s.filterTitle}>Filters</Text>
+          {loading ? <Text style={s.rowSub}>loading…</Text> : null}
+          <View style={{ flex: 1 }} />
+          {active.length > 2 ? (
+            <TouchableOpacity onPress={clear} hitSlop={8}>
+              <Text style={s.clear}>Clear</Text>
+            </TouchableOpacity>
+          ) : null}
+          <Ionicons name={filtersOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textSecondary} />
+        </TouchableOpacity>
+        <View style={s.activeRow}>
+          {active.map((a) => (
+            <View key={a} style={s.activeChip}>
+              <Text style={s.activeText} numberOfLines={1}>
+                {a}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        {filtersOpen ? (
+          <View style={{ marginTop: spacing.md }}>
+            <ChipChoice label="Started" value={period} options={PERIODS} onChange={(v) => setPeriod(v as (typeof PERIODS)[number])} />
+            {period === 'Dates' ? (
+              <DateRangeField
+                label="Started between"
+                from={from}
+                to={to}
+                onChange={(f, t) => {
+                  setFrom(f);
+                  setTo(t);
+                }}
+              />
+            ) : null}
+            <PickerField
+              key={`crop-${data?.options.crops.join()}`}
+              label="Crop"
+              value={crop || 'All crops'}
+              load={opts(data?.options.crops, 'All crops')}
+              onChange={(v) => setCrop(v)}
+            />
+            <PickerField
+              key={`variety-${data?.options.varieties.join()}`}
+              label="Variety"
+              value={variety || 'All varieties'}
+              load={opts(data?.options.varieties, 'All varieties')}
+              onChange={(v) => setVariety(v)}
+            />
+            <PickerField
+              key={`route-${data?.options.routes.join()}`}
+              label="Route"
+              value={route || 'All routes'}
+              load={opts(data?.options.routes, 'All routes')}
+              onChange={(v) => setRoute(v)}
+            />
+            <PickerField
+              key={`stage-${data?.options.stages.join()}`}
+              label="Stage"
+              value={stage || 'All stages'}
+              load={opts(data?.options.stages, 'All stages')}
+              onChange={(v) => setStage(v)}
+            />
+            <ChipChoice label="Raised for" value={raised} options={RAISED} onChange={(v) => setRaised(v as (typeof RAISED)[number])} />
+            <ChipChoice label="Batches" value={state} options={STATES} onChange={(v) => setState(v as (typeof STATES)[number])} />
+            <ChipChoice label="Show" value={show} options={SHOWS} onChange={(v) => setShow(v as Show)} />
+            <ChipChoice label="Rows" value={rowsOf} options={ROWS} onChange={(v) => setRowsOf(v as (typeof ROWS)[number])} />
+          </View>
+        ) : null}
+      </Card>
 
       {data ? (
         <>
           <View style={s.kpis}>
             <Kpi label="Batches" value={num(data.batches)} />
             <Kpi label="Put in" value={num(data.put_in)} />
-            <Kpi label="Standing" value={num(data.standing)} />
-            <Kpi label="Died" value={num(data.died)} bad={data.died > 0} />
-            <Kpi label="Survival" value={data.survival_pct != null ? `${data.survival_pct}%` : '—'} />
+            <Kpi label="Standing" value={pair(data.standing, data.expected_standing, show, '')} bad={data.standing < data.expected_standing} />
+            <Kpi label="Died" value={pair(data.died, data.expected_died, show, '')} bad={data.died > data.expected_died} />
+            <Kpi
+              label="Survival"
+              value={pair(data.survival_pct, data.expected_survival_pct, show, '%')}
+              bad={data.survival_pct != null && data.expected_survival_pct != null && data.survival_pct < data.expected_survival_pct}
+            />
+            <Kpi label="Running over" value={num(data.late.length)} bad={data.late.length > 0} />
           </View>
 
           {data.late.length ? (
@@ -87,7 +235,7 @@ export default function Dashboard() {
                       {l.variety || l.batch}
                     </Text>
                     <Text style={s.rowSub}>
-                      {l.batch} · {l.stage}
+                      {l.batch} · {l.stage} · {l.days} of {l.expected_days} days
                     </Text>
                   </View>
                   <Text style={s.bad}>+{l.days_over} days</Text>
@@ -96,57 +244,85 @@ export default function Dashboard() {
             </Card>
           ) : null}
 
-          <Card title="Per stage: actual against the protocol">
-            <View style={s.head}>
-              <Text style={[s.name, s.headText]}>Stage</Text>
-              <Text style={[s.col, s.headText]}>Days</Text>
-              <Text style={[s.col, s.headText]}>Lost</Text>
-            </View>
-            {data.stages.map((r) => (
+          <Card title="Per stage">
+            <Head first="Stage" cols={['Days', 'Lost']} show={show} />
+            {stages.length === 0 ? <Text style={s.none}>Nothing to show.</Text> : null}
+            {stages.map((r) => (
               <View key={r.stage} style={s.row}>
                 <View style={{ flex: 1 }}>
                   <Text style={s.rowText} numberOfLines={1}>
                     {r.stage}
                   </Text>
-                  <Text style={s.rowSub}>{r.batches} batches</Text>
+                  <Text style={s.rowSub}>
+                    {r.batches} batches · {num(r.died)} died
+                  </Text>
                 </View>
                 <Text style={[s.col, r.avg_days != null && r.expected_days && r.avg_days > r.expected_days ? s.bad : null]}>
-                  {r.avg_days ?? '—'}
-                  {r.expected_days ? ` / ${r.expected_days}` : ''}
+                  {pair(r.avg_days, r.expected_days, show, 'd')}
                 </Text>
-                <Text style={[s.col, r.loss_pct > r.expected_loss_pct ? s.bad : null]}>
-                  {r.loss_pct}%{r.expected_loss_pct ? ` / ${r.expected_loss_pct}%` : ''}
-                </Text>
+                <Text style={[s.col, r.loss_pct > r.expected_loss_pct ? s.bad : null]}>{pair(r.loss_pct, r.expected_loss_pct, show, '%')}</Text>
               </View>
             ))}
           </Card>
 
-          <Card title="Per variety: survival against the protocol">
-            {data.varieties.map((v) => (
-              <View key={v.variety} style={s.row}>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.rowText} numberOfLines={1}>
-                    {v.variety}
-                  </Text>
-                  <Text style={s.rowSub}>
-                    {v.batches} batches · {num(v.standing)} of {num(v.put_in)} standing
-                  </Text>
-                </View>
-                <Text
-                  style={[
-                    s.col,
-                    v.survival_pct != null && v.expected_survival_pct != null && v.survival_pct < v.expected_survival_pct ? s.bad : null,
-                  ]}
-                >
-                  {v.survival_pct ?? '—'}%{v.expected_survival_pct != null ? ` / ${v.expected_survival_pct}%` : ''}
-                </Text>
-              </View>
-            ))}
-          </Card>
-          <Text style={s.note}>Actual / protocol. Red is worse than the protocol. Batches started since {data.since}.</Text>
+          <SurvivalCard title="Per crop" rows={crops.map((r) => ({ ...r, key: r.crop }))} show={show} behind={behind} />
+          <SurvivalCard title="Per variety" rows={varieties.map((r) => ({ ...r, key: r.variety }))} show={show} behind={behind} />
+
+          <Text style={s.note}>
+            {show === 'Gap' ? 'Gap is actual minus the protocol.' : show === 'Actual vs expected' ? 'Actual / protocol.' : ''} Red is worse than the
+            protocol. Batches started {data.since} to {data.to}.
+          </Text>
         </>
       ) : null}
     </Screen>
+  );
+}
+
+function SurvivalCard({
+  title,
+  rows,
+  show,
+  behind,
+}: {
+  title: string;
+  rows: (SurvivalRow & { key: string })[];
+  show: Show;
+  behind: (r: SurvivalRow) => boolean;
+}) {
+  return (
+    <Card title={title}>
+      <Head first={title.replace('Per ', '')} cols={['Standing', 'Survival']} show={show} />
+      {rows.length === 0 ? <Text style={s.none}>Nothing to show.</Text> : null}
+      {rows.map((r) => (
+        <View key={r.key} style={s.row}>
+          <View style={{ flex: 1 }}>
+            <Text style={s.rowText} numberOfLines={1}>
+              {r.key}
+            </Text>
+            <Text style={s.rowSub}>
+              {r.batches} batches · {num(r.put_in)} put in
+            </Text>
+          </View>
+          <Text style={[s.col, r.standing < r.expected_standing ? s.bad : null]}>{pair(r.standing, r.expected_standing, show, '')}</Text>
+          <Text style={[s.col, behind(r) ? s.bad : null]}>{pair(r.survival_pct, r.expected_survival_pct, show, '%')}</Text>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+function Head({ first, cols, show }: { first: string; cols: string[]; show: Show }) {
+  const tail = show === 'Actual vs expected' ? ' (act / exp)' : show === 'Gap' ? ' (gap)' : show === 'Expected' ? ' (exp)' : '';
+  return (
+    <View style={s.head}>
+      <Text style={[s.name, s.headText]}>{first}</Text>
+      {cols.map((c) => (
+        <Text key={c} style={[s.col, s.headText]}>
+          {c}
+          {tail}
+        </Text>
+      ))}
+    </View>
   );
 }
 
@@ -163,12 +339,30 @@ function Kpi({ label, value, bad }: { label: string; value: string; bad?: boolea
 
 const num = (n: number | null | undefined) => Math.round(n || 0).toLocaleString();
 
+const one = (n: number | null | undefined, unit: string) => {
+  if (n === null || n === undefined) return '—';
+  return unit ? `${Math.round(n * 10) / 10}${unit}` : num(n);
+};
+
+/** One figure as the Show filter asks: actual, expected, both, or the gap. */
+function pair(actual: number | null | undefined, expected: number | null | undefined, show: Show, unit: string): string {
+  if (show === 'Actual') return one(actual, unit);
+  if (show === 'Expected') return one(expected, unit);
+  if (show === 'Gap') {
+    if (actual == null || expected == null) return '—';
+    const g = actual - expected;
+    return `${g > 0 ? '+' : ''}${one(g, unit)}`;
+  }
+  return expected == null || expected === 0 ? one(actual, unit) : `${one(actual, unit)} / ${one(expected, unit)}`;
+}
+
 const s = StyleSheet.create({
-  segment: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: borderRadius.full, padding: 3, marginBottom: spacing.md },
-  segBtn: { flex: 1, paddingVertical: 8, borderRadius: borderRadius.full, alignItems: 'center' },
-  segOn: { backgroundColor: colors.surface },
-  segText: { fontFamily: fontFamily.medium, fontSize: fontSize.sm, color: colors.textSecondary },
-  segTextOn: { color: colors.text, fontFamily: fontFamily.semiBold },
+  filterHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  filterTitle: { fontFamily: fontFamily.semiBold, fontSize: fontSize.md, color: colors.text },
+  clear: { fontFamily: fontFamily.semiBold, fontSize: fontSize.sm, color: colors.primary, marginRight: spacing.sm },
+  activeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: spacing.sm },
+  activeChip: { backgroundColor: colors.surfaceAlt, borderRadius: borderRadius.full, paddingHorizontal: 10, paddingVertical: 4, maxWidth: '100%' },
+  activeText: { fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: colors.text },
   kpis: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
   kpi: {
     width: '31.5%',
@@ -193,7 +387,8 @@ const s = StyleSheet.create({
   },
   rowText: { fontFamily: fontFamily.regular, fontSize: fontSize.sm, color: colors.text },
   rowSub: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: colors.textMuted },
-  col: { width: 92, textAlign: 'right', fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: colors.text },
+  col: { width: 96, textAlign: 'right', fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: colors.text },
   bad: { color: colors.error, fontFamily: fontFamily.semiBold, fontSize: fontSize.xs },
+  none: { fontFamily: fontFamily.regular, fontSize: fontSize.sm, color: colors.textMuted, paddingVertical: spacing.sm },
   note: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: colors.textMuted, marginBottom: spacing.lg },
 });

@@ -388,13 +388,26 @@ export function batchPerformance(batch: string): Promise<BatchPerformance> {
   return propGet<BatchPerformance>('batch_performance', { batch });
 }
 
+export interface SurvivalRow {
+  batches: number;
+  put_in: number;
+  standing: number;
+  expected_standing: number;
+  survival_pct: number | null;
+  expected_survival_pct: number | null;
+}
+
 export interface UnitPerformance {
   batches: number;
   since: string;
+  to: string;
   put_in: number;
   standing: number;
+  expected_standing: number;
   died: number;
+  expected_died: number;
   survival_pct: number | null;
+  expected_survival_pct: number | null;
   stages: {
     stage: string;
     batches: number;
@@ -404,17 +417,26 @@ export interface UnitPerformance {
     expected_loss_pct: number;
     died: number;
   }[];
-  varieties: {
-    variety: string;
-    batches: number;
-    put_in: number;
-    standing: number;
-    survival_pct: number | null;
-    expected_survival_pct: number | null;
-  }[];
+  varieties: (SurvivalRow & { variety: string })[];
+  crops: (SurvivalRow & { crop: string })[];
   late: { batch: string; variety: string | null; stage: string; days: number; expected_days: number; days_over: number }[];
+  options: { crops: string[]; varieties: string[]; routes: string[]; stages: string[] };
 }
 
-export function performance(months = 6): Promise<UnitPerformance> {
-  return propGet<UnitPerformance>('performance', { months });
+export interface PerformanceFilters {
+  months?: number;
+  from_date?: string | null;
+  to_date?: string | null;
+  crop?: string | null;
+  variety?: string | null;
+  route?: string | null;
+  stage?: string | null;
+  raised_for?: string | null;
+  state?: string | null;
+}
+
+export function performance(filters: PerformanceFilters = {}): Promise<UnitPerformance> {
+  const args: Record<string, string | number> = {};
+  for (const [k, v] of Object.entries(filters)) if (v !== null && v !== undefined && v !== '') args[k] = v;
+  return propGet<UnitPerformance>('performance', args);
 }
