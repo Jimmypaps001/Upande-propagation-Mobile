@@ -27,7 +27,7 @@ export default function DrawerLayout() {
       <Drawer.Screen name="settings" />
       <Drawer.Screen name="reports" />
       <Drawer.Screen name="protocol" />
-      <Drawer.Screen name="protocols" />
+      <Drawer.Screen name="dashboard" />
       <Drawer.Screen name="on-plan" />
       <Drawer.Screen name="motherstock" />
       <Drawer.Screen name="deliveries" />

@@ -353,3 +353,68 @@ export interface OnPlan {
 export function onPlan(): Promise<OnPlan> {
   return propGet<OnPlan>('on_plan');
 }
+
+// ---------------------------------------------------- actual vs protocol
+export interface StageActual {
+  stage: string;
+  current: boolean;
+  start: string;
+  end: string | null;
+  days: number;
+  expected_days: number;
+  days_over: number;
+  entered: number;
+  exited: number;
+  died: number;
+  refilled: number;
+  loss_pct: number;
+  expected_loss_pct: number;
+  loss_over: number;
+}
+
+export interface BatchPerformance {
+  batch: string;
+  variety: string | null;
+  plan: string | null;
+  stages: StageActual[];
+  put_in: number;
+  standing: number;
+  survival_pct: number | null;
+  expected_survival_pct: number | null;
+  days_so_far: number;
+}
+
+export function batchPerformance(batch: string): Promise<BatchPerformance> {
+  return propGet<BatchPerformance>('batch_performance', { batch });
+}
+
+export interface UnitPerformance {
+  batches: number;
+  since: string;
+  put_in: number;
+  standing: number;
+  died: number;
+  survival_pct: number | null;
+  stages: {
+    stage: string;
+    batches: number;
+    avg_days: number | null;
+    expected_days: number | null;
+    loss_pct: number;
+    expected_loss_pct: number;
+    died: number;
+  }[];
+  varieties: {
+    variety: string;
+    batches: number;
+    put_in: number;
+    standing: number;
+    survival_pct: number | null;
+    expected_survival_pct: number | null;
+  }[];
+  late: { batch: string; variety: string | null; stage: string; days: number; expected_days: number; days_over: number }[];
+}
+
+export function performance(months = 6): Promise<UnitPerformance> {
+  return propGet<UnitPerformance>('performance', { months });
+}

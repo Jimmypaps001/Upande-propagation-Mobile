@@ -27,12 +27,14 @@ import {
 } from '@/src/services/operations-api';
 import {
   batchMaterials,
+  batchPerformance,
   batchStages,
   logActivities,
   requestMaterials,
   stickCuttings,
   stickableLogs,
   type BatchMaterials,
+  type BatchPerformance,
   type BatchStages,
   type LogActivity,
   type StickableLog,
@@ -66,6 +68,7 @@ export default function Batch() {
   const [data, setData] = useState<BatchDetail | null>(null);
   const [acts, setActs] = useState<BatchActivities | null>(null);
   const [ladder, setLadder] = useState<StageRung[] | null>(null);
+  const [perf, setPerf] = useState<BatchPerformance | null>(null);
   const [stages, setStages] = useState<BatchStages | null>(null);
   const [kinds, setKinds] = useState<LogActivity[]>([]);
   const [materials, setMaterials] = useState<BatchMaterials | null>(null);
@@ -102,10 +105,11 @@ export default function Batch() {
       (async () => {
         try {
           setError(null);
-          const [detail, verdicts, plan, route, kindList, mats, cuts] = await Promise.all([
+          const [detail, verdicts, plan, actual, route, kindList, mats, cuts] = await Promise.all([
             batchDetail(String(name)),
             batchActivities(String(name)).catch(() => null),
             stagePlan(String(name)).catch(() => null),
+            batchPerformance(String(name)).catch(() => null),
             batchStages(String(name)).catch(() => null),
             logActivities(String(name)).catch(() => [] as LogActivity[]),
             batchMaterials(String(name)).catch(() => null),
@@ -114,6 +118,7 @@ export default function Batch() {
           setData(detail);
           setActs(verdicts);
           setLadder(plan?.ladder ?? null);
+          setPerf(actual);
           setStages(route);
           setKinds(kindList);
           setMaterials(mats);
@@ -415,27 +420,49 @@ export default function Batch() {
             </Card>
           ) : null}
 
-          {ladder?.length ? (
-            <Card title="Stages" collapsible>
-              {ladder.map((r) => {
+          {perf?.stages.length || ladder?.length ? (
+            <Card title="Stages: actual against the protocol">
+              <View style={s.perfHead}>
+                <Text style={[s.perfStage, s.perfHeadText]}>Stage</Text>
+                <Text style={[s.perfCol, s.perfHeadText]}>Days</Text>
+                <Text style={[s.perfCol, s.perfHeadText]}>Lost</Text>
+              </View>
+              {(perf?.stages ?? []).map((r) => {
                 const a = accentFor(r.stage);
-                const over = r.state === 'current' && r.expected_days > 0 && r.days_in_stage > r.expected_days;
                 return (
-                  <View key={r.stage} style={s.rung}>
-                    <View style={[s.dot, { backgroundColor: r.state === 'ahead' ? colors.surfaceAlt : a.fg, borderColor: r.state === 'current' ? a.fg : 'transparent' }]} />
-                    <Text style={[s.rungName, r.state === 'current' ? s.rungNow : null, r.state === 'ahead' ? s.rungAhead : null]}>{r.stage}</Text>
-                    <Text style={[s.rungDays, over ? { color: colors.warning } : null]}>
-                      {r.state === 'current'
-                        ? `day ${r.days_in_stage}${r.expected_days ? ` of ${r.expected_days}` : ''}`
-                        : r.state === 'ahead'
-                          ? r.expected_days
-                            ? `${r.expected_days}d`
-                            : ''
-                          : `${r.days_in_stage}d`}
+                  <View key={r.stage} style={s.perfRow}>
+                    <View style={[s.dot, { backgroundColor: a.fg, borderColor: r.current ? a.fg : 'transparent' }]} />
+                    <Text style={[s.perfStage, r.current ? s.rungNow : null]} numberOfLines={1}>
+                      {r.stage}
+                    </Text>
+                    <Text style={[s.perfCol, r.days_over ? { color: colors.error } : null]}>
+                      {r.days}
+                      {r.expected_days ? ` / ${r.expected_days}` : ''}
+                    </Text>
+                    <Text style={[s.perfCol, r.loss_over ? { color: colors.error } : null]}>
+                      {r.loss_pct}%{r.expected_loss_pct ? ` / ${r.expected_loss_pct}%` : ''}
                     </Text>
                   </View>
                 );
               })}
+              {(ladder ?? [])
+                .filter((r) => r.state === 'ahead')
+                .map((r) => (
+                  <View key={r.stage} style={s.perfRow}>
+                    <View style={[s.dot, { backgroundColor: colors.surfaceAlt, borderColor: 'transparent' }]} />
+                    <Text style={[s.perfStage, s.rungAhead]} numberOfLines={1}>
+                      {r.stage}
+                    </Text>
+                    <Text style={[s.perfCol, s.rungAhead]}>{r.expected_days ? `— / ${r.expected_days}` : '—'}</Text>
+                    <Text style={[s.perfCol, s.rungAhead]}>—</Text>
+                  </View>
+                ))}
+              {perf?.survival_pct != null ? (
+                <Text style={s.perfFoot}>
+                  {perf.survival_pct}% standing of what went in
+                  {perf.expected_survival_pct != null ? `, against ${perf.expected_survival_pct}% the protocol expects by now` : ''}.
+                </Text>
+              ) : null}
             </Card>
           ) : null}
 
@@ -719,6 +746,12 @@ const s = StyleSheet.create({
   big: { fontFamily: fontFamily.semiBold, fontSize: fontSize.md, color: colors.text },
   late: { fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: colors.warning, marginTop: spacing.xs },
   rung: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 5 },
+  perfHead: { flexDirection: 'row', gap: spacing.sm, paddingLeft: 18, marginBottom: spacing.xs },
+  perfHeadText: { fontFamily: fontFamily.semiBold, fontSize: fontSize.xs, color: colors.textSecondary },
+  perfRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  perfStage: { flex: 1, fontFamily: fontFamily.regular, fontSize: fontSize.sm, color: colors.text },
+  perfCol: { width: 82, textAlign: 'right', fontFamily: fontFamily.medium, fontSize: fontSize.xs, color: colors.text },
+  perfFoot: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: colors.textSecondary, marginTop: spacing.sm },
   dot: { width: 10, height: 10, borderRadius: 5, borderWidth: 3 },
   rungName: { flex: 1, fontFamily: fontFamily.regular, fontSize: fontSize.sm, color: colors.text },
   rungNow: { fontFamily: fontFamily.semiBold },

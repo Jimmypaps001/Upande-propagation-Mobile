@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useGoBack } from '@/src/hooks/useGoBack';
+import { useOpenMenu } from '@/src/hooks/useOpenMenu';
 import { Screen } from '@/src/components/Screen';
 import { LabeledInput } from '@/src/components/LabeledInput';
 import { Pill } from '@/src/components/Pill';
@@ -15,7 +15,7 @@ import { colors, fontFamily, fontSize, spacing } from '@/src/theme';
  * and losses at every stage. The same records the desk keeps, read as they are.
  */
 export default function Protocols() {
-  const goBack = useGoBack();
+  const openMenu = useOpenMenu();
   const router = useRouter();
   const [rows, setRows] = useState<ProtocolRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -52,9 +52,9 @@ export default function Protocols() {
 
   return (
     <Screen
-      title="Propagation protocols"
-      leftIcon="arrow-back"
-      onPressLeft={goBack}
+      title="Protocols"
+      leftIcon="menu"
+      onPressLeft={openMenu}
       loading={rows === null && !error}
       error={error}
       onRetry={load}

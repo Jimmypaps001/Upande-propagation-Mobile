@@ -55,6 +55,13 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, size }) => <Ionicons name="layers-outline" size={size} color={color as string} />,
         }}
       />
+      <Tabs.Screen
+        name="protocols"
+        options={{
+          title: 'Protocols',
+          tabBarIcon: ({ color, size }) => <Ionicons name="document-text-outline" size={size} color={color as string} />,
+        }}
+      />
       {/* The plan side stays in the app but off the bar: the unit records, it does not plan. */}
       <Tabs.Screen name="record" options={{ href: null }} />
       <Tabs.Screen name="plans" options={{ href: null }} />

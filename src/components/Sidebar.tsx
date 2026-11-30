@@ -29,7 +29,9 @@ const WORK: NavLink[] = [
   { href: '/arrival', label: 'Receive', icon: 'cube-outline' },
   { href: '/scan', label: 'Scan a batch', icon: 'qr-code-outline' },
   { href: '/batches', label: 'Batches', icon: 'layers-outline' },
+  { href: '/protocols', label: 'Protocols', icon: 'document-text-outline' },
   { href: '/on-plan', label: 'Plans', icon: 'trending-up-outline' },
+  { href: '/dashboard', label: 'Dashboard', icon: 'stats-chart-outline' },
 ];
 
 export function Sidebar(props: DrawerContentComponentProps) {
