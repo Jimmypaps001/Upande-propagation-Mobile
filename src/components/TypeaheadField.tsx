@@ -1,20 +1,8 @@
-import { useMemo, useState } from "react";
-import {
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import { lightHaptic } from "@/src/services/feedback";
-import {
-  borderRadius,
-  colors,
-  fontFamily,
-  fontSize,
-  spacing,
-} from "@/src/theme";
+import { useMemo, useState } from 'react';
+import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { lightHaptic } from '@/src/services/feedback';
+import { borderRadius, colors, fontFamily, fontSize, spacing } from '@/src/theme';
 
 export interface TypeaheadOption {
   value: string;
@@ -31,7 +19,7 @@ export function TypeaheadField({
   value,
   options,
   onChange,
-  placeholder = "Type to search",
+  placeholder = 'Type to search',
   max = 8,
 }: {
   label: string;
@@ -42,17 +30,13 @@ export function TypeaheadField({
   max?: number;
 }) {
   const chosen = options.find((o) => o.value === value) ?? null;
-  const [text, setText] = useState("");
+  const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
 
   const shown = useMemo(() => {
     const q = text.trim().toLowerCase();
     const hits = q
-      ? options.filter(
-          (o) =>
-            o.label.toLowerCase().includes(q) ||
-            (o.hint ?? "").toLowerCase().includes(q),
-        )
+      ? options.filter((o) => o.label.toLowerCase().includes(q) || (o.hint ?? '').toLowerCase().includes(q))
       : options;
     return hits.slice(0, max);
   }, [text, options, max]);
@@ -60,7 +44,7 @@ export function TypeaheadField({
   const pick = (o: TypeaheadOption) => {
     lightHaptic();
     onChange(o.value);
-    setText("");
+    setText('');
     setOpen(false);
   };
 
@@ -71,11 +55,11 @@ export function TypeaheadField({
         <Ionicons name="search" size={16} color={colors.textMuted} />
         <TextInput
           style={s.input}
-          value={open ? text : (chosen?.label ?? "")}
+          value={open ? text : (chosen?.label ?? '')}
           placeholder={chosen ? chosen.label : placeholder}
           placeholderTextColor={colors.textMuted}
           onFocus={() => {
-            setText("");
+            setText('');
             setOpen(true);
           }}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
@@ -94,22 +78,13 @@ export function TypeaheadField({
           </TouchableOpacity>
         ) : null}
       </View>
-      {!open && chosen?.hint ? (
-        <Text style={s.chosenHint}>{chosen.hint}</Text>
-      ) : null}
+      {!open && chosen?.hint ? <Text style={s.chosenHint}>{chosen.hint}</Text> : null}
       {open ? (
         <View style={s.list}>
           {shown.length === 0 ? <Text style={s.none}>No match</Text> : null}
           {shown.map((o) => (
-            <TouchableOpacity
-              key={o.value}
-              style={s.item}
-              onPress={() => pick(o)}
-              activeOpacity={0.7}
-            >
-              <Text style={[s.itemText, o.value === value ? s.itemOn : null]}>
-                {o.label}
-              </Text>
+            <TouchableOpacity key={o.value} style={s.item} onPress={() => pick(o)} activeOpacity={0.7}>
+              <Text style={[s.itemText, o.value === value ? s.itemOn : null]}>{o.label}</Text>
               {o.hint ? <Text style={s.itemHint}>{o.hint}</Text> : null}
             </TouchableOpacity>
           ))}
@@ -121,15 +96,10 @@ export function TypeaheadField({
 
 const s = StyleSheet.create({
   wrap: { marginBottom: spacing.md },
-  label: {
-    fontFamily: fontFamily.bold,
-    fontSize: fontSize.sm,
-    color: colors.text,
-    marginBottom: spacing.xs,
-  },
+  label: { fontFamily: fontFamily.bold, fontSize: fontSize.sm, color: colors.text, marginBottom: spacing.xs },
   box: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: spacing.sm,
     borderWidth: 1,
     borderColor: colors.border,
@@ -138,49 +108,19 @@ const s = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   boxOpen: { borderColor: colors.primary },
-  input: {
-    flex: 1,
-    paddingVertical: 12,
-    fontFamily: fontFamily.medium,
-    fontSize: fontSize.md,
-    color: colors.text,
-  },
-  chosenHint: {
-    fontFamily: fontFamily.regular,
-    fontSize: fontSize.xs,
-    color: colors.textSecondary,
-    marginTop: 4,
-  },
+  input: { flex: 1, paddingVertical: 12, fontFamily: fontFamily.medium, fontSize: fontSize.md, color: colors.text },
+  chosenHint: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: colors.textSecondary, marginTop: 4 },
   list: {
     marginTop: 4,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: borderRadius.md,
     backgroundColor: colors.surface,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
-  item: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-  },
-  itemText: {
-    fontFamily: fontFamily.medium,
-    fontSize: fontSize.sm,
-    color: colors.text,
-  },
+  item: { paddingHorizontal: spacing.md, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  itemText: { fontFamily: fontFamily.medium, fontSize: fontSize.sm, color: colors.text },
   itemOn: { color: colors.primary, fontFamily: fontFamily.semiBold },
-  itemHint: {
-    fontFamily: fontFamily.regular,
-    fontSize: fontSize.xs,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-  none: {
-    padding: spacing.md,
-    fontFamily: fontFamily.regular,
-    fontSize: fontSize.sm,
-    color: colors.textMuted,
-  },
+  itemHint: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: colors.textMuted, marginTop: 2 },
+  none: { padding: spacing.md, fontFamily: fontFamily.regular, fontSize: fontSize.sm, color: colors.textMuted },
 });
