@@ -4,10 +4,10 @@ import { useOpenMenu } from '@/src/hooks/useOpenMenu';
 import { Screen } from '@/src/components/Screen';
 import { Card } from '@/src/components/Card';
 import { Pill } from '@/src/components/Pill';
-import { onPlan, type OpenRequest, type PlanStatus } from '@/src/services/model-api';
+import { onPlan, type IncomingItem, type OpenRequest, type PlanStatus } from '@/src/services/model-api';
 import { PlanBadge as Badge, sayVerdict as say } from '@/src/components/PlanBadge';
 import { userMessage } from '@/src/services/user-message';
-import { colors, fontFamily, fontSize, spacing } from '@/src/theme';
+import { borderRadius, colors, fontFamily, fontSize, spacing } from '@/src/theme';
 
 /**
  * Are we on plan? Answered from what has arrived, before anything has grown.
@@ -23,6 +23,9 @@ export default function OnPlan() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const [incoming, setIncoming] = useState<IncomingItem[]>([]);
+  const [source, setSource] = useState('Both');
+  const [view, setView] = useState<'incoming' | 'plan'>('incoming');
 
   const load = useCallback(
     () =>
@@ -32,6 +35,8 @@ export default function OnPlan() {
           const r = await onPlan();
           setPlans(r.plans);
           setRequests(r.requests);
+          setIncoming(r.incoming ?? []);
+          setSource(r.source || 'Both');
         } catch (e) {
           setError(userMessage(e, 'Could not load the plans.'));
         }
@@ -45,7 +50,7 @@ export default function OnPlan() {
 
   return (
     <Screen
-      title="On plan?"
+      title="Plans"
       leftIcon="menu"
       onPressLeft={openMenu}
       loading={plans === null && !error}
@@ -58,11 +63,59 @@ export default function OnPlan() {
         setRefreshing(false);
       }}
     >
-      {plans && plans.length === 0 && requests.length === 0 ? (
+      <View style={s.segment}>
+        {(['incoming', 'plan'] as const).map((k) => (
+          <TouchableOpacity key={k} style={[s.segBtn, view === k && s.segOn]} onPress={() => setView(k)} activeOpacity={0.8}>
+            <Text style={[s.segText, view === k && s.segTextOn]}>{k === 'incoming' ? 'Coming in' : 'On plan?'}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      <Text style={s.source}>
+        Plans from {source === 'Both' ? 'production planning and seedling requests' : source.toLowerCase()}
+      </Text>
+
+      {view === 'incoming' ? (
+        incoming.length === 0 ? (
+          <Text style={s.none}>Nothing coming in.</Text>
+        ) : (
+          incoming.map((i, n) => (
+            <View key={`${i.kind}-${i.plan ?? i.request}-${i.date}-${n}`} style={s.inRow}>
+              <View style={s.inDate}>
+                <Text style={[s.inWeek, i.late && { color: colors.error }]}>{i.week || '—'}</Text>
+                <Text style={s.rowSub}>{i.date || ''}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                {i.kind === 'Delivery' ? (
+                  <>
+                    <Text style={s.rowText} numberOfLines={1}>
+                      {i.variety} · {num(i.units)} {i.form === 'Roots' ? 'roots' : 'TC'}
+                    </Text>
+                    <Text style={s.rowSub} numberOfLines={2}>
+                      {[i.source, i.farm, i.to_farm_week ? `to the farm ${i.to_farm_week}` : null].filter(Boolean).join(' · ')}
+                    </Text>
+                  </>
+                ) : (
+                  <>
+                    <Text style={s.rowText} numberOfLines={1}>
+                      {i.farm || i.request} · {num(i.plants)} plants
+                    </Text>
+                    <Text style={s.rowSub} numberOfLines={2}>
+                      {(i.varieties ?? []).map((v) => `${v.variety} ${num(v.qty)}`).join(' · ')}
+                    </Text>
+                  </>
+                )}
+              </View>
+              <Pill value={i.late ? 'Late' : i.kind === 'Delivery' ? 'Delivery' : 'Request'} tone={i.late ? 'danger' : 'neutral'} />
+            </View>
+          ))
+        )
+      ) : null}
+
+      {view === 'plan' && plans && plans.length === 0 && requests.length === 0 ? (
         <Text style={s.none}>No plans or open requests for this unit.</Text>
       ) : null}
 
-      {(plans ?? []).map((p) => {
+      {(view === 'plan' ? plans ?? [] : []).map((p) => {
         const expanded = open === p.plan;
         return (
           <Card key={p.plan}>
@@ -128,7 +181,7 @@ export default function OnPlan() {
         );
       })}
 
-      {requests.length ? (
+      {view === 'plan' && requests.length ? (
         <Card title={`Seedling requests (${requests.length})`}>
           {requests.map((r) => (
             <View key={r.name} style={s.row}>
@@ -160,6 +213,22 @@ function Figure({ label, value }: { label: string; value: number }) {
 const num = (n: number | null | undefined) => Math.round(n || 0).toLocaleString();
 
 const s = StyleSheet.create({
+  segment: { flexDirection: 'row', backgroundColor: colors.surfaceAlt, borderRadius: borderRadius.full, padding: 3, marginBottom: spacing.sm },
+  segBtn: { flex: 1, paddingVertical: 8, borderRadius: borderRadius.full, alignItems: 'center' },
+  segOn: { backgroundColor: colors.surface },
+  segText: { fontFamily: fontFamily.medium, fontSize: fontSize.sm, color: colors.textSecondary },
+  segTextOn: { color: colors.text, fontFamily: fontFamily.semiBold },
+  source: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: colors.textMuted, marginBottom: spacing.md },
+  inRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  inDate: { width: 76 },
+  inWeek: { fontFamily: fontFamily.semiBold, fontSize: fontSize.xs, color: colors.text },
   none: { fontFamily: fontFamily.regular, fontSize: fontSize.sm, color: colors.textMuted, marginTop: spacing.md },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   title: { fontFamily: fontFamily.semiBold, fontSize: fontSize.md, color: colors.text },

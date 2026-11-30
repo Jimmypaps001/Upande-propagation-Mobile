@@ -10,6 +10,7 @@ import { settings as fetchSettings, type PropagationSettings } from '@/src/servi
  * one this avoids.
  */
 const ALL_ON: PropagationSettings = {
+  plan_source: 'Both',
   use_plants_wanted: true,
   allow_refills: true,
   next_stage_count_moves: true,

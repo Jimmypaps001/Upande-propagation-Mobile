@@ -12,6 +12,8 @@ import { propGet, propPost } from './batches-api';
 
 // ------------------------------------------------------------------ settings
 export interface PropagationSettings {
+  /** Where plans come from: 'Both' | 'Production Planning' | 'Seedling Requests'. */
+  plan_source: string | null;
   use_plants_wanted: boolean;
   allow_refills: boolean;
   next_stage_count_moves: boolean;
@@ -321,7 +323,33 @@ export interface OpenRequest {
   overdue: boolean;
 }
 
-/** From what has arrived: what will reach the farm against the plan, and open requests. */
-export function onPlan(): Promise<{ plans: PlanStatus[]; requests: OpenRequest[] }> {
-  return propGet('on_plan');
+export interface IncomingItem {
+  /** 'Delivery' from production planning, 'Request' from a farm's seedling request. */
+  kind: 'Delivery' | 'Request';
+  date: string | null;
+  week: string | null;
+  variety?: string | null;
+  farm: string | null;
+  form?: string | null;
+  source?: string | null;
+  units?: number;
+  plants: number;
+  to_farm_week?: string | null;
+  late: boolean;
+  plan?: string;
+  request?: string;
+  priority?: string | null;
+  varieties?: { variety: string; qty: number }[];
+}
+
+export interface OnPlan {
+  source: string;
+  plans: PlanStatus[];
+  requests: OpenRequest[];
+  incoming: IncomingItem[];
+}
+
+/** From what has arrived: what will reach the farm against the plan; what is coming; open requests. */
+export function onPlan(): Promise<OnPlan> {
+  return propGet<OnPlan>('on_plan');
 }

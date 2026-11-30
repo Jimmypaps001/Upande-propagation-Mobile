@@ -7,7 +7,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SkeletonDashboard } from '@/src/components/Skeleton';
 import { unitOverview, type UnitOverview } from '@/src/services/batches-api';
 import { consignments } from '@/src/services/operations-api';
-import { onPlan, type PlanStatus } from '@/src/services/model-api';
+import { onPlan, type IncomingItem, type PlanStatus } from '@/src/services/model-api';
 import { PlanBadge, sayVerdict } from '@/src/components/PlanBadge';
 import { useAuthStore } from '@/src/stores/authStore';
 import { useNetworkStore } from '@/src/stores/networkStore';
@@ -46,6 +46,7 @@ export default function Home() {
   const [data, setData] = useState<UnitOverview | null>(null);
   const [awaiting, setAwaiting] = useState(0);
   const [plans, setPlans] = useState<PlanStatus[]>([]);
+  const [incoming, setIncoming] = useState<IncomingItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -58,9 +59,12 @@ export default function Home() {
       setError(e instanceof Error ? e.message : 'Could not load the unit.');
     }
     try {
-      setPlans((await onPlan()).plans);
+      const r = await onPlan();
+      setPlans(r.plans);
+      setIncoming((r.incoming ?? []).slice(0, 3));
     } catch {
       setPlans([]);
+      setIncoming([]);
     }
     try {
       const rows = await consignments();
@@ -150,6 +154,26 @@ export default function Home() {
             </TouchableOpacity>
           ))}
         </View>
+
+        {incoming.length ? (
+          <TouchableOpacity style={s.planCard} activeOpacity={0.8} onPress={() => router.push('/on-plan')}>
+            <View style={s.planHead}>
+              <Text style={s.planTitle}>Coming in</Text>
+              <Text style={s.planCount}>next {incoming.length}</Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+            </View>
+            {incoming.map((i, n) => (
+              <View key={`${i.kind}-${n}`} style={s.planRow}>
+                <Text style={[s.planSay, { width: 64 }, i.late && { color: colors.error }]}>{i.week || '—'}</Text>
+                <Text style={s.planName} numberOfLines={1}>
+                  {i.kind === 'Delivery'
+                    ? `${i.variety} · ${Math.round(i.units ?? 0).toLocaleString()} ${i.form === 'Roots' ? 'roots' : 'TC'}`
+                    : `${i.farm || i.request} · ${Math.round(i.plants).toLocaleString()} plants`}
+                </Text>
+              </View>
+            ))}
+          </TouchableOpacity>
+        ) : null}
 
         {plans.length ? (
           <TouchableOpacity style={s.planCard} activeOpacity={0.8} onPress={() => router.push('/on-plan')}>
