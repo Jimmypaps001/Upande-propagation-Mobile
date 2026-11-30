@@ -256,3 +256,72 @@ export async function getDoc<T = Record<string, unknown>>(doctype: string, name:
   if (!res.message) throw new Error('The server returned nothing.');
   return res.message;
 }
+
+// ------------------------------------------------------------------ on plan?
+export interface Verdict {
+  /** 'on plan' | 'short' | 'ahead' | 'waiting' */
+  status: string;
+  by: number;
+  pct: number | null;
+}
+
+export interface PlanArrival {
+  week: string | null;
+  form: string | null;
+  source: string | null;
+  ordered: number;
+  arrived: number;
+  state: string | null;
+  days_late: number;
+  planned_plants: number;
+  projected_plants: number;
+  to_farm_week: string | null;
+  due: boolean;
+}
+
+export interface PlanFarmWeek extends Verdict {
+  week: string;
+  promised: number;
+  projected: number;
+  delivered: number;
+}
+
+export interface PlanStatus {
+  plan: string;
+  variety: string | null;
+  farm: string | null;
+  unit: string | null;
+  season: string | null;
+  status: string | null;
+  /** As of today: the deliveries already due, and what they will make. */
+  verdict: Verdict;
+  season_verdict: Verdict;
+  totals: {
+    ordered: number;
+    arrived: number;
+    promised: number;
+    projected: number;
+    delivered: number;
+    lost: number;
+    survival_so_far_pct: number | null;
+  };
+  arrivals: PlanArrival[];
+  farm_weeks: PlanFarmWeek[];
+}
+
+export interface OpenRequest {
+  name: string;
+  farm: string | null;
+  required_by_date: string | null;
+  priority: string | null;
+  status: string | null;
+  total_qty_requested: number;
+  total_qty_dispatched: number;
+  outstanding: number;
+  overdue: boolean;
+}
+
+/** From what has arrived: what will reach the farm against the plan, and open requests. */
+export function onPlan(): Promise<{ plans: PlanStatus[]; requests: OpenRequest[] }> {
+  return propGet('on_plan');
+}

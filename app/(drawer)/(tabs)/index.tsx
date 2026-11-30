@@ -7,6 +7,8 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SkeletonDashboard } from '@/src/components/Skeleton';
 import { unitOverview, type UnitOverview } from '@/src/services/batches-api';
 import { consignments } from '@/src/services/operations-api';
+import { onPlan, type PlanStatus } from '@/src/services/model-api';
+import { PlanBadge, sayVerdict } from '@/src/components/PlanBadge';
 import { useAuthStore } from '@/src/stores/authStore';
 import { useNetworkStore } from '@/src/stores/networkStore';
 import { useUnitStore } from '@/src/stores/unitStore';
@@ -43,6 +45,7 @@ export default function Home() {
 
   const [data, setData] = useState<UnitOverview | null>(null);
   const [awaiting, setAwaiting] = useState(0);
+  const [plans, setPlans] = useState<PlanStatus[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -53,6 +56,11 @@ export default function Home() {
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load the unit.');
+    }
+    try {
+      setPlans((await onPlan()).plans);
+    } catch {
+      setPlans([]);
     }
     try {
       const rows = await consignments();
@@ -142,6 +150,34 @@ export default function Home() {
             </TouchableOpacity>
           ))}
         </View>
+
+        {plans.length ? (
+          <TouchableOpacity style={s.planCard} activeOpacity={0.8} onPress={() => router.push('/on-plan')}>
+            <View style={s.planHead}>
+              <Text style={s.planTitle}>On plan?</Text>
+              <Text style={s.planCount}>
+                {plans.filter((p) => p.verdict.status === 'on plan').length} on plan ·{' '}
+                {plans.filter((p) => p.verdict.status === 'short').length} short
+              </Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+            </View>
+            {[...plans]
+              .filter((p) => p.verdict.status !== 'waiting')
+              .sort((a, b) => a.verdict.by - b.verdict.by)
+              .slice(0, 3)
+              .map((p) => (
+                <View key={p.plan} style={s.planRow}>
+                  <Text style={s.planName} numberOfLines={1}>
+                    {p.variety || p.plan}
+                  </Text>
+                  <Text style={s.planSay} numberOfLines={1}>
+                    {sayVerdict(p.verdict)}
+                  </Text>
+                  <PlanBadge v={p.verdict} small />
+                </View>
+              ))}
+          </TouchableOpacity>
+        ) : null}
 
         {error ? (
           <TouchableOpacity style={s.errorBanner} onPress={refresh} activeOpacity={0.8}>
@@ -274,6 +310,20 @@ function formatToday(): string {
 }
 
 const s = StyleSheet.create({
+  planCard: {
+    padding: spacing.md,
+    borderRadius: borderRadius.lg,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: spacing.lg,
+  },
+  planHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
+  planTitle: { fontFamily: fontFamily.semiBold, fontSize: fontSize.md, color: colors.text },
+  planCount: { flex: 1, textAlign: 'right', fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: colors.textSecondary },
+  planRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 4 },
+  planName: { flex: 1, fontFamily: fontFamily.regular, fontSize: fontSize.sm, color: colors.text },
+  planSay: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: colors.textMuted },
   doGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.lg },
   doTile: {
     width: '48.5%',
