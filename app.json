@@ -2,7 +2,7 @@
   "expo": {
     "name": "Upande Propagation",
     "slug": "upande-propagation",
-    "version": "0.2.10",
+    "version": "0.3.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "upandepropagation",
@@ -31,7 +31,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 210,
+      "versionCode": 300,
       "permissions": [
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ]
@@ -73,7 +73,7 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "runtimeVersion": "0.2",
+    "runtimeVersion": "0.3",
     "androidStatusBar": {
       "barStyle": "dark-content",
       "backgroundColor": "#FFFFFF",
@@ -86,7 +86,7 @@
     },
     "updates": {
       "enabled": true,
-      "url": "https://jimmypaps001.github.io/Upande-propagation-Mobile/ota/android/0.2/manifest.json",
+      "url": "https://jimmypaps001.github.io/Upande-propagation-Mobile/ota/android/0.3/manifest.json",
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0
     }
