@@ -29,6 +29,8 @@ const WORK: NavLink[] = [
   { href: '/arrival', label: 'Receive', icon: 'cube-outline' },
   { href: '/scan', label: 'Scan a batch', icon: 'qr-code-outline' },
   { href: '/batches', label: 'Batches', icon: 'layers-outline' },
+  // Tissue culture kept as motherstock: trays, pots, and this week's cutting.
+  { href: '/motherstock', label: 'Motherstock', icon: 'git-branch-outline' },
   { href: '/protocols', label: 'Protocols', icon: 'document-text-outline' },
   { href: '/on-plan', label: 'Plans', icon: 'trending-up-outline' },
   { href: '/dashboard', label: 'Dashboard', icon: 'stats-chart-outline' },
