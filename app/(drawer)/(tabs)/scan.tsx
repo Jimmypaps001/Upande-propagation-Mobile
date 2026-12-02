@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useOpenMenu } from '@/src/hooks/useOpenMenu';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
@@ -29,6 +29,15 @@ export default function Scan() {
   // onBarcodeScanned fires every frame the code is in view. Without this the
   // same label opens a dozen lookups before the first one has come back.
   const locked = useRef(false);
+  // What to do once the batch is open (Home's Observation scans first).
+  const { then } = useLocalSearchParams<{ then?: string }>();
+  // A tab stays mounted: coming back to it must be ready to scan again.
+  useFocusEffect(
+    useCallback(() => {
+      locked.current = false;
+      setBusy(false);
+    }, []),
+  );
 
   const resolve = async (code: string) => {
     if (locked.current) return;
@@ -38,12 +47,12 @@ export default function Scan() {
       const res = await scan(code);
       if (res.kind === 'batch') {
         onScanSuccess();
-        router.replace({ pathname: '/batch/[name]', params: { name: res.name } });
+        router.push({ pathname: '/batch/[name]', params: then ? { name: res.name, action: then } : { name: res.name } });
         return;
       }
       if (res.kind === 'variety') {
         onScanSuccess();
-        router.replace({ pathname: '/batches', params: { variety: res.name } });
+        router.push({ pathname: '/batches', params: { variety: res.name } });
         return;
       }
       onScanError();

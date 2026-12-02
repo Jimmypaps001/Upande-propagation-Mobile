@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useNavigation } from 'expo-router';
+import { useNavigation, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SkeletonDashboard } from '@/src/components/Skeleton';
 import { unitOverview, type UnitOverview } from '@/src/services/batches-api';
 import { consignments } from '@/src/services/operations-api';
+import { onPlan, type IncomingItem, type PlanStatus } from '@/src/services/model-api';
+import { PlanBadge, sayVerdict } from '@/src/components/PlanBadge';
 import { useAuthStore } from '@/src/stores/authStore';
 import { useNetworkStore } from '@/src/stores/networkStore';
 import { useUnitStore } from '@/src/stores/unitStore';
@@ -24,9 +26,17 @@ const DARK_A = '#171717';
 const DARK_B = '#1C1917';
 const DARK_LOSS_ACTIVE = '#3B0A0A';
 
+const DO: { label: string; hint: string; icon: React.ComponentProps<typeof Ionicons>['name']; href: Href }[] = [
+  { label: 'Receive', hint: 'A delivery at the gate', icon: 'cube-outline', href: '/arrival' },
+  { label: 'Scan a batch', hint: 'See it, move it, dispatch it', icon: 'qr-code-outline', href: '/scan' },
+  { label: 'Log activity', hint: 'Scan, then count, losses, what you saw', icon: 'create-outline', href: { pathname: '/scan', params: { then: 'log' } } },
+  { label: 'Batches', hint: 'Everything on the bench', icon: 'layers-outline', href: '/batches' },
+];
+
 export default function Home() {
   const insets = useSafeAreaInsets();
   const drawer = useNavigation<{ openDrawer: () => void }>();
+  const router = useRouter();
   const unit = useUnitStore((s) => s.unit);
   const fullName = useAuthStore((s) => s.fullName);
   const email = useAuthStore((s) => s.email);
@@ -35,6 +45,8 @@ export default function Home() {
 
   const [data, setData] = useState<UnitOverview | null>(null);
   const [awaiting, setAwaiting] = useState(0);
+  const [plans, setPlans] = useState<PlanStatus[]>([]);
+  const [incoming, setIncoming] = useState<IncomingItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -45,6 +57,14 @@ export default function Home() {
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load the unit.');
+    }
+    try {
+      const r = await onPlan();
+      setPlans(r.plans);
+      setIncoming((r.incoming ?? []).slice(0, 3));
+    } catch {
+      setPlans([]);
+      setIncoming([]);
     }
     try {
       const rows = await consignments();
@@ -117,6 +137,71 @@ export default function Home() {
             </Text>
           </View>
         </View>
+
+        {/* The day's work, first: take a delivery in, scan a batch to work on it, find a batch. */}
+        <View style={s.doGrid}>
+          {DO.map((d) => (
+            <TouchableOpacity
+              key={d.label}
+              style={s.doTile}
+              activeOpacity={0.8}
+              onPress={() => router.push(d.href)}
+              accessibilityLabel={d.label}
+            >
+              <Ionicons name={d.icon} size={28} color={colors.textOnPrimary} />
+              <Text style={s.doLabel}>{d.label}</Text>
+              <Text style={s.doHint}>{d.hint}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {incoming.length ? (
+          <TouchableOpacity style={s.planCard} activeOpacity={0.8} onPress={() => router.push('/on-plan')}>
+            <View style={s.planHead}>
+              <Text style={s.planTitle}>Coming in</Text>
+              <Text style={s.planCount}>next {incoming.length}</Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+            </View>
+            {incoming.map((i, n) => (
+              <View key={`${i.kind}-${n}`} style={s.planRow}>
+                <Text style={[s.planSay, { width: 64 }, i.late && { color: colors.error }]}>{i.week || '—'}</Text>
+                <Text style={s.planName} numberOfLines={1}>
+                  {i.kind === 'Delivery'
+                    ? `${i.variety} · ${Math.round(i.units ?? 0).toLocaleString()} ${i.form === 'Roots' ? 'roots' : 'TC'}`
+                    : `${i.farm || i.request} · ${Math.round(i.plants).toLocaleString()} plants`}
+                </Text>
+              </View>
+            ))}
+          </TouchableOpacity>
+        ) : null}
+
+        {plans.length ? (
+          <TouchableOpacity style={s.planCard} activeOpacity={0.8} onPress={() => router.push('/on-plan')}>
+            <View style={s.planHead}>
+              <Text style={s.planTitle}>On plan?</Text>
+              <Text style={s.planCount}>
+                {plans.filter((p) => p.verdict.status === 'on plan').length} on plan ·{' '}
+                {plans.filter((p) => p.verdict.status === 'short').length} short
+              </Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+            </View>
+            {[...plans]
+              .filter((p) => p.verdict.status !== 'waiting')
+              .sort((a, b) => a.verdict.by - b.verdict.by)
+              .slice(0, 3)
+              .map((p) => (
+                <View key={p.plan} style={s.planRow}>
+                  <Text style={s.planName} numberOfLines={1}>
+                    {p.variety || p.plan}
+                  </Text>
+                  <Text style={s.planSay} numberOfLines={1}>
+                    {sayVerdict(p.verdict)}
+                  </Text>
+                  <PlanBadge v={p.verdict} small />
+                </View>
+              ))}
+          </TouchableOpacity>
+        ) : null}
 
         {error ? (
           <TouchableOpacity style={s.errorBanner} onPress={refresh} activeOpacity={0.8}>
@@ -249,6 +334,32 @@ function formatToday(): string {
 }
 
 const s = StyleSheet.create({
+  planCard: {
+    padding: spacing.md,
+    borderRadius: borderRadius.lg,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: spacing.lg,
+  },
+  planHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
+  planTitle: { fontFamily: fontFamily.semiBold, fontSize: fontSize.md, color: colors.text },
+  planCount: { flex: 1, textAlign: 'right', fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: colors.textSecondary },
+  planRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 4 },
+  planName: { flex: 1, fontFamily: fontFamily.regular, fontSize: fontSize.sm, color: colors.text },
+  planSay: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: colors.textMuted },
+  doGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.lg },
+  doTile: {
+    width: '48.5%',
+    minHeight: 112,
+    padding: spacing.md,
+    borderRadius: borderRadius.lg,
+    backgroundColor: HERO_BG,
+    justifyContent: 'flex-end',
+    gap: 2,
+  },
+  doLabel: { fontFamily: fontFamily.semiBold, fontSize: fontSize.md, color: colors.textOnPrimary, marginTop: spacing.sm },
+  doHint: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: 'rgba(255,255,255,0.7)' },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',

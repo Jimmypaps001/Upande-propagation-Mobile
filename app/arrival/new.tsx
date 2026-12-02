@@ -10,12 +10,14 @@ import { PhotoCapture } from '@/src/components/PhotoCapture';
 import { useToast } from '@/src/components/Toast';
 import { successHaptic } from '@/src/services/feedback';
 import {
+  expectedArrivals,
   newConsignment,
   nextConsignmentCode,
   suppliers,
   varieties,
   warehouses,
   type ArrivalForm,
+  type ExpectedArrival,
 } from '@/src/services/operations-api';
 import { fieldOptions } from '@/src/services/model-api';
 import { attachToDoc } from '@/src/services/upload';
@@ -46,6 +48,10 @@ export default function NewArrival() {
   const [rate, setRate] = useState('');
   const [notes, setNotes] = useState('');
   const [waybill, setWaybill] = useState<string | null>(null);
+  // The delivery the plan was waiting for, when this is one of them.
+  const [planned, setPlanned] = useState<ExpectedArrival[]>([]);
+  const [plannedKey, setPlannedKey] = useState<string | null>(null);
+  const expected = planned.find((e) => keyOf(e) === plannedKey) ?? null;
 
   const [code, setCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,6 +77,25 @@ export default function NewArrival() {
     })();
   }, []);
 
+
+  const loadPlanned = useCallback(async (): Promise<PickerOption[]> => {
+    const rows = await expectedArrivals();
+    setPlanned(rows);
+    return rows.map((e) => ({
+      value: keyOf(e),
+      label: `${e.variety} · ${e.units.toLocaleString()} ${(e.form ?? '').toLowerCase()}`,
+      hint: `Week ${e.week}${e.late ? ' · late' : ''}${e.source ? ` · ${e.source}` : ''}${e.farm ? ` · for ${e.farm}` : ''}`,
+    }));
+  }, []);
+
+  const pickPlanned = (key: string | null) => {
+    setPlannedKey(key);
+    const e = planned.find((x) => keyOf(x) === key);
+    if (!e) return;
+    setVariety(e.variety);
+    if (e.form) setForm(e.form as ArrivalForm);
+    if (!qty) setQty(String(e.units));
+  };
 
   const loadSuppliers = useCallback(
     async (): Promise<PickerOption[]> =>
@@ -124,6 +149,9 @@ export default function NewArrival() {
         deliveryNote: deliveryNote.trim() || undefined,
         rate: Number(rate.replace(/[^0-9.]/g, '')) || 0,
         notes: notes.trim() || undefined,
+        plan: expected?.plan,
+        expectedWeek: expected?.week,
+        expectedUnits: expected?.units,
       });
       // The photo is taken at the gate, before the document it belongs to
       // exists, so it is uploaded the moment there is something to attach it
@@ -168,6 +196,14 @@ export default function NewArrival() {
       ) : null}
 
       <PickerField
+        label="Planned delivery"
+        value={plannedKey}
+        placeholder="Pick the delivery the plan expects"
+        load={loadPlanned}
+        onChange={pickPlanned}
+      />
+
+      <PickerField
         label="Supplier"
         value={supplier}
         placeholder="Who delivered it"
@@ -206,6 +242,13 @@ export default function NewArrival() {
         placeholder="0"
         iconLeft="cube-outline"
       />
+      {expected && count > 0 ? (
+        <Text style={[s.vsPlan, count < expected.units ? s.short : null]}>
+          {count === expected.units
+            ? `As planned: ${expected.units.toLocaleString()} due in week ${expected.week}.`
+            : `${Math.abs(count - expected.units).toLocaleString()} ${count < expected.units ? 'short of' : 'over'} the ${expected.units.toLocaleString()} due in week ${expected.week}.`}
+        </Text>
+      ) : null}
 
       <PickerField
         label="Receive into"
@@ -263,7 +306,17 @@ export default function NewArrival() {
   );
 }
 
+const keyOf = (e: ExpectedArrival) => `${e.plan}|${e.date}|${e.form ?? ''}`;
+
 const s = StyleSheet.create({
+  vsPlan: {
+    fontFamily: fontFamily.medium,
+    fontSize: fontSize.xs,
+    color: colors.textSecondary,
+    marginTop: -spacing.sm,
+    marginBottom: spacing.md,
+  },
+  short: { color: colors.error },
   codeCard: {
     backgroundColor: colors.surface,
     borderRadius: borderRadius.md,

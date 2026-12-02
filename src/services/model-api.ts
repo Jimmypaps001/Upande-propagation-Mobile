@@ -12,6 +12,8 @@ import { propGet, propPost } from './batches-api';
 
 // ------------------------------------------------------------------ settings
 export interface PropagationSettings {
+  /** Where plans come from: 'Both' | 'Production Planning' | 'Seedling Requests'. */
+  plan_source: string | null;
   use_plants_wanted: boolean;
   allow_refills: boolean;
   next_stage_count_moves: boolean;
@@ -255,4 +257,186 @@ export async function getDoc<T = Record<string, unknown>>(doctype: string, name:
   });
   if (!res.message) throw new Error('The server returned nothing.');
   return res.message;
+}
+
+// ------------------------------------------------------------------ on plan?
+export interface Verdict {
+  /** 'on plan' | 'short' | 'ahead' | 'waiting' */
+  status: string;
+  by: number;
+  pct: number | null;
+}
+
+export interface PlanArrival {
+  week: string | null;
+  form: string | null;
+  source: string | null;
+  ordered: number;
+  arrived: number;
+  state: string | null;
+  days_late: number;
+  planned_plants: number;
+  projected_plants: number;
+  to_farm_week: string | null;
+  due: boolean;
+}
+
+export interface PlanFarmWeek extends Verdict {
+  week: string;
+  promised: number;
+  projected: number;
+  delivered: number;
+}
+
+export interface PlanStatus {
+  plan: string;
+  variety: string | null;
+  farm: string | null;
+  unit: string | null;
+  season: string | null;
+  status: string | null;
+  /** As of today: the deliveries already due, and what they will make. */
+  verdict: Verdict;
+  season_verdict: Verdict;
+  totals: {
+    ordered: number;
+    arrived: number;
+    promised: number;
+    projected: number;
+    delivered: number;
+    lost: number;
+    survival_so_far_pct: number | null;
+  };
+  arrivals: PlanArrival[];
+  farm_weeks: PlanFarmWeek[];
+}
+
+export interface OpenRequest {
+  name: string;
+  farm: string | null;
+  required_by_date: string | null;
+  priority: string | null;
+  status: string | null;
+  total_qty_requested: number;
+  total_qty_dispatched: number;
+  outstanding: number;
+  overdue: boolean;
+}
+
+export interface IncomingItem {
+  /** 'Delivery' from production planning, 'Request' from a farm's seedling request. */
+  kind: 'Delivery' | 'Request';
+  date: string | null;
+  week: string | null;
+  variety?: string | null;
+  farm: string | null;
+  form?: string | null;
+  source?: string | null;
+  units?: number;
+  plants: number;
+  to_farm_week?: string | null;
+  late: boolean;
+  plan?: string;
+  request?: string;
+  priority?: string | null;
+  varieties?: { variety: string; qty: number }[];
+}
+
+export interface OnPlan {
+  source: string;
+  plans: PlanStatus[];
+  requests: OpenRequest[];
+  incoming: IncomingItem[];
+}
+
+/** From what has arrived: what will reach the farm against the plan; what is coming; open requests. */
+export function onPlan(): Promise<OnPlan> {
+  return propGet<OnPlan>('on_plan');
+}
+
+// ---------------------------------------------------- actual vs protocol
+export interface StageActual {
+  stage: string;
+  current: boolean;
+  start: string;
+  end: string | null;
+  days: number;
+  expected_days: number;
+  days_over: number;
+  entered: number;
+  exited: number;
+  died: number;
+  refilled: number;
+  loss_pct: number;
+  expected_loss_pct: number;
+  loss_over: number;
+}
+
+export interface BatchPerformance {
+  batch: string;
+  variety: string | null;
+  plan: string | null;
+  stages: StageActual[];
+  put_in: number;
+  standing: number;
+  survival_pct: number | null;
+  expected_survival_pct: number | null;
+  days_so_far: number;
+}
+
+export function batchPerformance(batch: string): Promise<BatchPerformance> {
+  return propGet<BatchPerformance>('batch_performance', { batch });
+}
+
+export interface SurvivalRow {
+  batches: number;
+  put_in: number;
+  standing: number;
+  expected_standing: number;
+  survival_pct: number | null;
+  expected_survival_pct: number | null;
+}
+
+export interface UnitPerformance {
+  batches: number;
+  since: string;
+  to: string;
+  put_in: number;
+  standing: number;
+  expected_standing: number;
+  died: number;
+  expected_died: number;
+  survival_pct: number | null;
+  expected_survival_pct: number | null;
+  stages: {
+    stage: string;
+    batches: number;
+    avg_days: number | null;
+    expected_days: number | null;
+    loss_pct: number;
+    expected_loss_pct: number;
+    died: number;
+  }[];
+  varieties: (SurvivalRow & { variety: string })[];
+  crops: (SurvivalRow & { crop: string })[];
+  late: { batch: string; variety: string | null; stage: string; days: number; expected_days: number; days_over: number }[];
+  options: { crops: string[]; varieties: string[]; routes: string[]; stages: string[] };
+}
+
+export interface PerformanceFilters {
+  months?: number;
+  from_date?: string | null;
+  to_date?: string | null;
+  crop?: string | null;
+  variety?: string | null;
+  route?: string | null;
+  stage?: string | null;
+  raised_for?: string | null;
+  state?: string | null;
+}
+
+export function performance(filters: PerformanceFilters = {}): Promise<UnitPerformance> {
+  const args: Record<string, string | number> = {};
+  for (const [k, v] of Object.entries(filters)) if (v !== null && v !== undefined && v !== '') args[k] = v;
+  return propGet<UnitPerformance>('performance', args);
 }

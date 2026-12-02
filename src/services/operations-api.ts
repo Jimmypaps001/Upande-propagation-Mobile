@@ -138,6 +138,8 @@ export interface ConsignmentDetail {
     quality_inspection: string | null;
     rejection_reason: string | null;
     notes: string | null;
+    expected_week?: string | null;
+    expected_units?: number;
   };
   check: CheckSheet;
   /** Files on the delivery. The server copies them onto the receipt it becomes. */
@@ -187,6 +189,10 @@ export function newConsignment(input: {
   rate?: number;
   deliveryNote?: string;
   notes?: string;
+  /** The planned delivery this is, picked from expectedArrivals. */
+  plan?: string;
+  expectedWeek?: string;
+  expectedUnits?: number;
 }): Promise<ConsignmentDetail> {
   return propPost<ConsignmentDetail>('new_consignment', {
     supplier: input.supplier,
@@ -199,7 +205,101 @@ export function newConsignment(input: {
     rate: input.rate ?? 0,
     supplier_delivery_note: input.deliveryNote ?? undefined,
     notes: input.notes ?? undefined,
+    propagation_plan: input.plan || undefined,
+    expected_week: input.expectedWeek || undefined,
+    expected_units: input.expectedUnits || undefined,
   });
+}
+
+/** A delivery a propagation plan is waiting for. */
+export interface ExpectedArrival {
+  date: string;
+  week: string;
+  variety: string;
+  farm: string | null;
+  form: string | null;
+  source: string | null;
+  units: number;
+  plants: number;
+  late: boolean;
+  plan: string;
+}
+
+export function expectedArrivals(args: { variety?: string; form?: string } = {}): Promise<ExpectedArrival[]> {
+  return propGet<ExpectedArrival[]>('expected_arrivals', {
+    variety: args.variety || undefined,
+    form: args.form || undefined,
+  });
+}
+
+export interface MotherstockLift {
+  lift: number;
+  date: string;
+  plants: number;
+  plants_per_pot: number;
+  pots: number;
+  log: string;
+}
+
+export interface MotherstockWeek {
+  week: string;
+  monday: string;
+  pct: number;
+  expected: number;
+  cut: number;
+  gap: number;
+}
+
+/** A tissue-culture batch kept as motherstock: trays, pots, then cutting. */
+export interface Motherstock {
+  batch: string;
+  variety: string;
+  variety_name: string | null;
+  unit: string | null;
+  stage: string | null;
+  state: 'In trays' | 'In pots' | 'Cutting' | 'Spent' | string;
+  put_in: number;
+  in_trays: number;
+  died_in_trays: number;
+  lifts: MotherstockLift[];
+  potted: number;
+  pots: number;
+  plants_per_pot: number;
+  died_in_pots: number;
+  mother_plants: number;
+  pots_per_sqm: number;
+  bench_sqm: number;
+  troughs: {
+    name: string;
+    trough: string;
+    plants: number;
+    plants_lifted: number;
+    plants_remaining: number;
+    status: string;
+    set_date: string;
+  }[];
+  first_potted: string | null;
+  weeks_on_pot: number;
+  first_cut_due: string | null;
+  life_weeks: number;
+  ends_on: string | null;
+  cuttings_per_plant_per_week: number;
+  full_week: number;
+  this_week: MotherstockWeek | null;
+  expected_to_date: number;
+  cut_to_date: number;
+  stuck: number;
+  to_stick: number;
+  weeks?: MotherstockWeek[];
+  cuts?: { log: string; date: string; cut: number; stuck_into: string | null }[];
+}
+
+export function motherstockBatches(): Promise<Motherstock[]> {
+  return propGet<Motherstock[]>('motherstock_batches');
+}
+
+export function motherstock(batch: string): Promise<Motherstock> {
+  return propGet<Motherstock>('motherstock', { batch });
 }
 
 export interface CheckResult {
@@ -320,6 +420,10 @@ export interface ActivityVerdict {
   /** Why not. Shown on the greyed row, because a short list looks arbitrary. */
   reason: string | null;
   next_allowed_on: string | null;
+  /** The protocol stage this activity is the work of; none for losses, scouting, refills. */
+  stage?: string | null;
+  /** The stage logging this moves the batch into, when it is ahead of where the batch is. */
+  moves_to?: string | null;
 }
 
 export interface BatchActivities {
@@ -338,6 +442,8 @@ export interface BatchActivities {
   cutting_rounds: number;
   activities: ActivityVerdict[];
   allowed: string[];
+  /** The batch's protocol stages, in order. */
+  stages?: string[];
 }
 
 export function batchActivities(batch: string, on?: string): Promise<BatchActivities> {

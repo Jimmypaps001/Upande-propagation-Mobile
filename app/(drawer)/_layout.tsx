@@ -24,13 +24,11 @@ export default function DrawerLayout() {
           sidebar opens has to be listed here, or tapping it does nothing. */}
       <Drawer.Screen name="unit" />
       <Drawer.Screen name="propagation" />
-      <Drawer.Screen name="batches" />
-      <Drawer.Screen name="scan" />
-      <Drawer.Screen name="arrival" />
       <Drawer.Screen name="settings" />
       <Drawer.Screen name="reports" />
       <Drawer.Screen name="protocol" />
-      <Drawer.Screen name="protocols" />
+      <Drawer.Screen name="dashboard" />
+      <Drawer.Screen name="on-plan" />
       <Drawer.Screen name="motherstock" />
       <Drawer.Screen name="deliveries" />
       <Drawer.Screen name="farm-plan" />

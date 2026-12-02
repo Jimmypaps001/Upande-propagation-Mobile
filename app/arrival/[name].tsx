@@ -258,7 +258,15 @@ export default function ArrivalDetail() {
           </View>
 
           <View style={s.figures}>
-            <Figure label="Arrived" value={num(c.qty_received)} big />
+            {c.expected_week && c.expected_units ? (
+              <Figure label={`Due wk ${c.expected_week.slice(-2)}`} value={num(c.expected_units)} big />
+            ) : null}
+            <Figure
+              label="Arrived"
+              value={num(c.qty_received)}
+              big
+              tone={c.expected_units && c.qty_received < c.expected_units ? colors.error : undefined}
+            />
             {c.status === 'Received' ? (
               <>
                 <Figure label="Accepted" value={num(c.qty_accepted)} big tone={colors.leaf} />

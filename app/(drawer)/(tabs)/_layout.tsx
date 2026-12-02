@@ -4,7 +4,7 @@ import { StyleSheet } from 'react-native';
 import { colors, fontFamily, fontSize } from '@/src/theme';
 
 /**
- * Three tabs for the short path, the sidebar for everything else. Active
+ * The unit's work on four tabs: home, take a delivery in, scan a batch, find a batch. Active
  * state is weight and ink, not a colour -- the theme keeps accents out.
  */
 export default function TabsLayout() {
@@ -35,19 +35,36 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="record"
+        name="arrival"
         options={{
-          title: 'Record',
-          tabBarIcon: ({ color, size }) => <Ionicons name="create-outline" size={size} color={color as string} />,
+          title: 'Receive',
+          tabBarIcon: ({ color, size }) => <Ionicons name="cube-outline" size={size} color={color as string} />,
         }}
       />
       <Tabs.Screen
-        name="plans"
+        name="scan"
         options={{
-          title: 'Plans',
-          tabBarIcon: ({ color, size }) => <Ionicons name="calendar-outline" size={size} color={color as string} />,
+          title: 'Scan',
+          tabBarIcon: ({ color, size }) => <Ionicons name="qr-code-outline" size={size} color={color as string} />,
         }}
       />
+      <Tabs.Screen
+        name="batches"
+        options={{
+          title: 'Batches',
+          tabBarIcon: ({ color, size }) => <Ionicons name="layers-outline" size={size} color={color as string} />,
+        }}
+      />
+      <Tabs.Screen
+        name="protocols"
+        options={{
+          title: 'Protocols',
+          tabBarIcon: ({ color, size }) => <Ionicons name="document-text-outline" size={size} color={color as string} />,
+        }}
+      />
+      {/* The plan side stays in the app but off the bar: the unit records, it does not plan. */}
+      <Tabs.Screen name="record" options={{ href: null }} />
+      <Tabs.Screen name="plans" options={{ href: null }} />
     </Tabs>
   );
 }

@@ -13,11 +13,27 @@ export function userMessage(err: unknown, fallback: string): string {
   const status = statusOf(err);
   if (isConnectionFailure(err, status)) return 'Could not reach the server. Check the connection and try again.';
   if (status === 401) return 'Your session has expired. Sign in again.';
+  // The server's own words, exactly: the reason a save was refused is what the
+  // person needs to put it right. Only HTML or JSON bodies are not shown as text.
+  const text = exactText(rawText(err));
+  if (text) return text;
   if (status === 403) return 'You are not allowed to do this.';
   if (status >= 500) return 'The server ran into a problem. Try again.';
+  return fallback;
+}
 
-  const text = humanText(rawText(err));
-  return text ?? fallback;
+/** The message as the server gave it, without its HTML or exception-class prefix. */
+function exactText(text: string | null | undefined): string | null {
+  if (typeof text !== 'string') return null;
+  if (/^\s*[{[<]/.test(text)) return null;
+  const cleaned = text
+    .replace(/^\s*(?:[\w.]+\.)?[A-Z]\w*(?:Error|Exception)\s*:\s*/, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned || /^request failed with status code \d+$/i.test(cleaned)) return null;
+  return cleaned.length > 600 ? `${cleaned.slice(0, 597)}…` : cleaned;
 }
 
 /** How long an "already …" or "duplicate …" message stays up before it closes itself. */
