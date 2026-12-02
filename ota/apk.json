@@ -1,0 +1,9 @@
+{
+ "version": "0.3.0",
+ "tag": "v0.3.0",
+ "assetName": "propagation_v0.3.0.apk",
+ "downloadUrl": "https://github.com/Jimmypaps001/Upande-propagation-Mobile/releases/download/v0.3.0/propagation_v0.3.0.apk",
+ "sizeBytes": 65612833,
+ "md5": "43a6141d57500a650b56a1093ba12512",
+ "notes": "## v0.3.0\n\n_No commits since the previous release._\n\n**Full changelog:** https://github.com/Jimmypaps001/Upande-propagation-Mobile/compare/v0.2.10...v0.3.0\n\n---\n\n> **Debug-signed build.** This APK is signed with Android's public debug\n> key, not a private upload key. Sideload it (you may need to allow\n> \"Install unknown apps\"); it cannot be published to Google Play, and\n> it will not install over a build signed with a different key.\n"
+}
