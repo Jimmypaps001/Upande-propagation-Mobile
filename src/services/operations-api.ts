@@ -267,6 +267,17 @@ export interface Motherstock {
   plants_per_pot: number;
   died_in_pots: number;
   mother_plants: number;
+  pots_per_sqm: number;
+  bench_sqm: number;
+  troughs: {
+    name: string;
+    trough: string;
+    plants: number;
+    plants_lifted: number;
+    plants_remaining: number;
+    status: string;
+    set_date: string;
+  }[];
   first_potted: string | null;
   weeks_on_pot: number;
   first_cut_due: string | null;

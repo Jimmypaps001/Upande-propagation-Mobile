@@ -747,7 +747,14 @@ function MotherstockCard({ m }: { m: Motherstock }) {
         <Figure label="Potted" value={m.potted} />
         <Figure label="Pots" value={m.pots} />
         <Figure label="Mother plants" value={m.mother_plants} />
+        {m.bench_sqm ? <Figure label="Bench m²" value={m.bench_sqm} /> : null}
       </View>
+      {m.troughs.map((t) => (
+        <Text key={t.name} style={s.moveNote}>
+          Trough {t.trough} · set {t.set_date} with {num(t.plants)} · {num(t.plants_lifted)} lifted,{' '}
+          {num(t.plants_remaining)} left · {t.status}
+        </Text>
+      ))}
       {m.lifts.map((l) => (
         <Text key={l.log} style={s.moveNote}>
           Lift {l.lift} · {l.date} · {num(l.plants)} plants, {l.plants_per_pot} a pot = {num(l.pots)} pots
