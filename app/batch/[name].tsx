@@ -20,11 +20,13 @@ import {
   dispatchBatch,
   dispatchTargets,
   moveBatches,
+  motherstock,
   stagePlan,
   warehouses,
   type ActivityVerdict,
   type BatchActivities,
   type DispatchTargets,
+  type Motherstock,
   type StageRung,
 } from '@/src/services/operations-api';
 import {
@@ -75,6 +77,7 @@ export default function Batch() {
   const [kinds, setKinds] = useState<LogActivity[]>([]);
   const [materials, setMaterials] = useState<BatchMaterials | null>(null);
   const [stickable, setStickable] = useState<StickableLog[]>([]);
+  const [ms, setMs] = useState<Motherstock | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -85,6 +88,7 @@ export default function Batch() {
   const [logKind, setLogKind] = useState<string | null>(null);
   const [died, setDied] = useState('');
   const [qty, setQty] = useState('');
+  const [perPot, setPerPot] = useState('');
   const [note, setNote] = useState('');
   const [disease, setDisease] = useState<string | null>(null);
   const [severity, setSeverity] = useState<string | null>(null);
@@ -107,7 +111,7 @@ export default function Batch() {
       (async () => {
         try {
           setError(null);
-          const [detail, verdicts, plan, actual, route, kindList, mats, cuts] = await Promise.all([
+          const [detail, verdicts, plan, actual, route, kindList, mats, cuts, mother] = await Promise.all([
             batchDetail(String(name)),
             batchActivities(String(name)).catch(() => null),
             stagePlan(String(name)).catch(() => null),
@@ -116,6 +120,7 @@ export default function Batch() {
             logActivities(String(name)).catch(() => [] as LogActivity[]),
             batchMaterials(String(name)).catch(() => null),
             stickableLogs(String(name)).catch(() => [] as StickableLog[]),
+            motherstock(String(name)).catch(() => null),
           ]);
           setData(detail);
           setActs(verdicts);
@@ -125,6 +130,7 @@ export default function Batch() {
           setKinds(kindList);
           setMaterials(mats);
           setStickable(cuts);
+          setMs(mother);
           setSendQty((q) => q || String(Number(detail.batch.available_to_dispatch) || ''));
           // Opened from Home's Log activity: go straight to the form, once.
           if ((action === 'log' || action === 'observe') && !opened.current) {
@@ -216,6 +222,7 @@ export default function Batch() {
 
   const clear = () => {
     setQty('');
+    setPerPot('');
     setNote('');
     setDisease(null);
     setSeverity(null);
@@ -241,6 +248,7 @@ export default function Batch() {
         severity: fields.observe ? severity : null,
         affected: fields.observe ? toInt(affected) : 0,
         treatment: fields.observe ? treatment.trim() || null : null,
+        plantsPerPot: activity === POTTING ? toInt(perPot) || undefined : undefined,
       });
       if (photo) {
         try {
@@ -250,7 +258,7 @@ export default function Batch() {
         }
       }
       successHaptic();
-      toast.showSuccess(`Saved ${res.name}.`);
+      toast.showSuccess(res.pots ? `Saved ${res.name}: ${num(res.pots)} pots.` : `Saved ${res.name}.`);
       clear();
       setJob(null);
       await load();
@@ -441,6 +449,8 @@ export default function Batch() {
             </View>
           </Card>
 
+          {ms ? <MotherstockCard m={ms} /> : null}
+
           {data.expected_delivery ? (
             <Card title="Ready for the farm">
               <Text style={s.big}>
@@ -572,8 +582,25 @@ export default function Batch() {
               <LabeledInput label="Plants put back" value={qty} onChangeText={setQty} keyboardType="number-pad" placeholder="0" />
             ) : (
               <>
-                <LabeledInput label={countLabel(chosen)} value={qty} onChangeText={setQty} keyboardType="number-pad" placeholder="0" />
-                {already ? (
+                <LabeledInput label={countLabel(chosen, !!ms)} value={qty} onChangeText={setQty} keyboardType="number-pad" placeholder="0" />
+                {chosen === POTTING ? (
+                  <>
+                    <LabeledInput
+                      label="Plants per pot"
+                      value={perPot}
+                      onChangeText={setPerPot}
+                      keyboardType="number-pad"
+                      placeholder={String(ms?.plants_per_pot ?? 1)}
+                    />
+                    <Text style={s.moveNote}>
+                      {toInt(qty) > 0
+                        ? `${num(Math.ceil(toInt(qty) / (toInt(perPot) || ms?.plants_per_pot || 1)))} pots. `
+                        : ''}
+                      {ms ? `${num(ms.in_trays)} left in the trays. This is lift ${ms.lifts.length + 1}.` : ''}
+                    </Text>
+                  </>
+                ) : null}
+                {already && chosen !== POTTING ? (
                   <Text style={s.moveNote}>
                     {already.entered.toLocaleString()} already in {already.stage}. This adds to them.
                   </Text>
@@ -709,10 +736,54 @@ function Figure({ label, value }: { label: string; value: number }) {
   );
 }
 
+/** Trays, the lifts into pots, and cutting against what the protocol expects. */
+function MotherstockCard({ m }: { m: Motherstock }) {
+  const w = m.this_week;
+  return (
+    <Card title={`Motherstock · ${m.state}`}>
+      <View style={s.numbers}>
+        <Figure label="Put in trays" value={m.put_in} />
+        {m.in_trays ? <Figure label="Still in trays" value={m.in_trays} /> : null}
+        <Figure label="Potted" value={m.potted} />
+        <Figure label="Pots" value={m.pots} />
+        <Figure label="Mother plants" value={m.mother_plants} />
+      </View>
+      {m.lifts.map((l) => (
+        <Text key={l.log} style={s.moveNote}>
+          Lift {l.lift} · {l.date} · {num(l.plants)} plants, {l.plants_per_pot} a pot = {num(l.pots)} pots
+        </Text>
+      ))}
+      {m.first_cut_due ? (
+        <Text style={s.moveNote}>
+          First cut due {m.first_cut_due} ({m.weeks_on_pot} weeks in the pot)
+          {m.ends_on ? `, cut until ${m.ends_on}` : ''}. Full cutting is {num(m.full_week)} a week
+          ({m.cuttings_per_plant_per_week} a plant).
+        </Text>
+      ) : (
+        <Text style={s.moveNote}>Lift the plants into pots to start the motherstock.</Text>
+      )}
+      {w ? (
+        <Text style={[s.big, w.cut < w.expected ? s.late : null]}>
+          This week: {num(w.cut)} cut of {num(w.expected)} expected ({w.pct}%)
+        </Text>
+      ) : null}
+      {m.cut_to_date || m.expected_to_date ? (
+        <Text style={s.moveNote}>
+          So far {num(m.cut_to_date)} cut of {num(m.expected_to_date)} expected; {num(m.stuck)} stuck
+          {m.to_stick ? `, ${num(m.to_stick)} still to stick` : ''}.
+        </Text>
+      ) : null}
+    </Card>
+  );
+}
+
+const POTTING = 'Potting Count';
+
 /** What a count counts, in the activity's own words. */
-function countLabel(activity: string): string {
+function countLabel(activity: string, tc = false): string {
   const a = activity.toLowerCase();
-  if (a === 'sticking') return 'Cuttings stuck';
+  if (a === 'sticking') return tc ? 'Plantlets put in trays' : 'Cuttings stuck';
+  if (a === 'potting count') return 'Plants lifted into pots';
   if (a === 'sowing') return 'Seeds sown';
   if (a === 'cutting') return 'Cuttings taken';
   if (a === 'deflasking') return 'Plantlets deflasked';

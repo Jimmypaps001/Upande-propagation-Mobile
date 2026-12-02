@@ -252,6 +252,8 @@ export interface LogInput {
   affected?: number;
   treatment?: string | null;
   scanned?: string | null;
+  /** A lift into pots: how many plants go in a pot. The protocol's when left out. */
+  plantsPerPot?: number;
 }
 
 /**
@@ -263,6 +265,7 @@ export function addLog(input: LogInput): Promise<{
   log_date: string;
   activity_type: string;
   batch: string;
+  pots?: number;
 }> {
   return post('add_log', {
     propagation_batch: input.batch,
@@ -277,5 +280,6 @@ export function addLog(input: LogInput): Promise<{
     affected_qty: input.affected ?? 0,
     treatment_applied: input.treatment ?? undefined,
     scan_barcode: input.scanned ?? undefined,
+    plants_per_pot: input.plantsPerPot || undefined,
   });
 }
