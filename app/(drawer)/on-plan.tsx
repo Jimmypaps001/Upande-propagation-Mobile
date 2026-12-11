@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { router } from 'expo-router';
 import { useOpenMenu } from '@/src/hooks/useOpenMenu';
 import { Screen } from '@/src/components/Screen';
 import { Card } from '@/src/components/Card';
 import { Pill } from '@/src/components/Pill';
-import { onPlan, type IncomingItem, type OpenRequest, type PlanStatus } from '@/src/services/model-api';
+import { onPlan, type IncomingItem, type OpenRequest, type PlanArrival, type PlanFarmWeek, type PlanStatus } from '@/src/services/model-api';
 import { PlanBadge as Badge, sayVerdict as say } from '@/src/components/PlanBadge';
 import { userMessage } from '@/src/services/user-message';
 import { borderRadius, colors, fontFamily, fontSize, spacing } from '@/src/theme';
@@ -16,6 +17,62 @@ import { borderRadius, colors, fontFamily, fontSize, spacing } from '@/src/theme
  * (the plan's own rate, its losses already in it), so the unit sees whether a
  * farm week will be met the day the material arrives -- not at dispatch.
  */
+/** This ISO week as the server writes it, e.g. 2026-W50. */
+function thisWeek(): string {
+  const d = new Date();
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  const y = t.getUTCFullYear();
+  const wk = Math.ceil(((t.getTime() - Date.UTC(y, 0, 1)) / 86400000 + 1) / 7);
+  return `${y}-W${String(wk).padStart(2, '0')}`;
+}
+
+/** The first delivery still to come in, else the last one if all are past. */
+function nextArrival(rows: PlanArrival[]): { row: PlanArrival; late: boolean } | null {
+  const now = thisWeek();
+  const open = rows.filter((r) => r.week && r.arrived < r.ordered).sort((a, b) => String(a.week).localeCompare(String(b.week)));
+  if (!open.length) return null;
+  const ahead = open.find((r) => String(r.week) >= now);
+  return ahead ? { row: ahead, late: false } : { row: open[0], late: true };
+}
+
+function nextFarmWeek(rows: PlanFarmWeek[]): { row: PlanFarmWeek; late: boolean } | null {
+  const now = thisWeek();
+  const open = rows.filter((r) => r.delivered < r.promised).sort((a, b) => a.week.localeCompare(b.week));
+  if (!open.length) return null;
+  const ahead = open.find((r) => r.week >= now);
+  return ahead ? { row: ahead, late: false } : { row: open[0], late: true };
+}
+
+/** When the next order lands at the unit and when the next plants go to the farm, on the card itself. */
+function Next({ p }: { p: PlanStatus }) {
+  if (!p.arrivals.length && !p.farm_weeks.length) {
+    return <Text style={[s.nextLine, s.warn]}>No deliveries planned yet. Regenerate the plan to work them out.</Text>;
+  }
+  const a = nextArrival(p.arrivals);
+  const f = nextFarmWeek(p.farm_weeks);
+  const arrivedAll = p.arrivals.length > 0 && !a;
+  return (
+    <View style={s.next}>
+      <Text style={s.nextLine}>
+        <Text style={s.nextLabel}>Next arrival: </Text>
+        {a
+          ? `${a.row.week} · ${num(a.row.ordered - a.row.arrived)} ${a.row.form || ''}${a.row.source ? ` from ${a.row.source}` : ''}`
+          : arrivedAll
+            ? 'all arrived'
+            : 'none planned'}
+        {a?.late ? <Text style={s.warn}> · overdue</Text> : null}
+      </Text>
+      <Text style={s.nextLine}>
+        <Text style={s.nextLabel}>Next to the farm: </Text>
+        {f ? `${f.row.week} · ${num(f.row.promised - f.row.delivered)} plants` : p.farm_weeks.length ? 'all delivered' : 'none planned'}
+        {f?.late ? <Text style={s.warn}> · overdue</Text> : null}
+      </Text>
+    </View>
+  );
+}
+
 export default function OnPlan() {
   const openMenu = useOpenMenu();
   const [plans, setPlans] = useState<PlanStatus[] | null>(null);
@@ -137,16 +194,26 @@ export default function OnPlan() {
                 <Figure label="Promised" value={p.totals.promised} />
                 <Figure label="Will reach farm" value={p.totals.projected} />
               </View>
+              <Next p={p} />
               <Text style={s.note}>
                 Season: {say(p.season_verdict)}
                 {p.totals.lost ? ` · ${num(p.totals.lost)} lost so far` : ''}
                 {p.totals.survival_so_far_pct ? ` · ${Math.round(p.totals.survival_so_far_pct)}% surviving` : ''}
               </Text>
+              <View style={s.actions}>
+                <Text style={s.hint}>{expanded ? 'Tap to close' : 'Tap for every week'}</Text>
+                <TouchableOpacity
+                  onPress={() => router.push({ pathname: '/plan/[name]', params: { name: p.plan } })}
+                  activeOpacity={0.7}
+                >
+                  <Text style={s.link}>Open plan ›</Text>
+                </TouchableOpacity>
+              </View>
             </TouchableOpacity>
 
             {expanded ? (
               <>
-                <Text style={s.section}>Deliveries</Text>
+                <Text style={s.section}>Arriving at the unit</Text>
                 {p.arrivals.map((a, i) => (
                   <View key={`${a.week}-${i}`} style={s.row}>
                     <Text style={s.week}>{a.week}</Text>
@@ -162,7 +229,7 @@ export default function OnPlan() {
                     <Text style={s.state}>{a.state || ''}</Text>
                   </View>
                 ))}
-                <Text style={s.section}>Farm weeks</Text>
+                <Text style={s.section}>Going to the farm</Text>
                 {p.farm_weeks.map((w) => (
                   <View key={w.week} style={s.row}>
                     <Text style={s.week}>{w.week}</Text>
@@ -238,6 +305,13 @@ const s = StyleSheet.create({
   figureValue: { fontFamily: fontFamily.bold, fontSize: fontSize.md, color: colors.text },
   figureLabel: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: colors.textSecondary },
   note: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: colors.textMuted, marginTop: spacing.sm },
+  next: { marginTop: spacing.sm, gap: 2 },
+  nextLine: { fontFamily: fontFamily.regular, fontSize: fontSize.sm, color: colors.text },
+  nextLabel: { fontFamily: fontFamily.semiBold },
+  warn: { color: colors.danger },
+  actions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.sm },
+  hint: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: colors.textMuted },
+  link: { fontFamily: fontFamily.semiBold, fontSize: fontSize.sm, color: colors.primary },
   section: { fontFamily: fontFamily.semiBold, fontSize: fontSize.sm, color: colors.text, marginTop: spacing.md, marginBottom: spacing.xs },
   row: {
     flexDirection: 'row',
