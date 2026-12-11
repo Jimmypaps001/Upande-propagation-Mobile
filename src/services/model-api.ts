@@ -228,6 +228,15 @@ export interface PlanRow {
   season: string | null;
   status: string | null;
   propagation_unit: string | null;
+  /** The farm's company: the business unit the plan belongs to. */
+  company?: string | null;
+  variety_name?: string | null;
+  /** Work recorded against the plan: any batch, weekly count or arrival. Absent on an older server. */
+  started?: boolean;
+  batches?: number;
+  counts?: number;
+  arrivals?: number;
+  last_activity?: string | null;
 }
 
 export const motherStock = () => propGet<Record<string, unknown>>('mother_stock');
